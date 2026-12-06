@@ -1,5 +1,5 @@
 // ============================================================
-//  music.js — مزيكا مشتركة من YouTube
+//  music.js — الشاشة: مزيكا وفيديوهات YouTube مشتركة (Watch party)
 //
 //  ليه YouTube ومش نرفع أغاني؟ عشان رفع الملفات محتاج storage (ده اللي بيتدفع فيه)
 //  وكمان حقوق ملكية. هنا كل واحد بيشغّل الفيديو من YouTube عنده،
@@ -31,7 +31,7 @@ export function createMusic(net, { myName }) {
 
   el.innerHTML = `
     <form class="music-search row gap">
-      <input class="input grow" placeholder="دوّر على أغنية أو الصق لينك YouTube">
+      <input class="input grow" placeholder="دوّر على أغنية أو فيديو، أو الصق لينك YouTube">
       <button class="btn primary">🔎</button>
     </form>
     <div class="results"></div>
@@ -44,7 +44,8 @@ export function createMusic(net, { myName }) {
       <label class="row gap vol">🔈 <input type="range" min="0" max="100" class="grow" data-k="vol"> 🔊</label>
       <label class="switch"><input type="checkbox" data-k="on"> <span>أسمع المزيكا (ليا أنا بس)</span></label>
     </div>
-    <p class="hint">المزيكا مشتركة: أي حد يختار أغنية بتشتغل عند الكل في نفس اللحظة. الصوت والكتم لكل واحد لوحده.</p>`;
+    <div class="row gap center"><button class="btn" data-a="theater">📺 شاشة كبيرة</button><button class="btn" data-a="fs">⛶ فول سكرين</button></div>
+    <p class="hint">الشاشة مشتركة: أي حد يختار أغنية أو فيديو بيشتغل عند الكل في نفس اللحظة (Watch party). الصوت والكتم لكل واحد لوحده. اقعد على الكنبة في الليفينج والفيديو هيكبر لوحده 🛋️</p>`;
 
   const vol = $('[data-k=vol]', el), on = $('[data-k=on]', el);
   vol.value = settings.musicVolume; on.checked = settings.musicOn;
@@ -98,7 +99,24 @@ export function createMusic(net, { myName }) {
       net.music.set({ ...s, playing: !s.playing, pos, at: Date.now(), by: myName() });
     }
     if (a === 'stop') net.music.set(null);
+    if (a === 'theater') setMode(win.dataset.mode === 'theater' ? 'mini' : 'theater');
+    if (a === 'fs') fullscreen();
   });
+
+  // ----- شباك الفيديو: mini (صغير في الركن) / theater (شاشة كبيرة) / min (متصغّر) -----
+  const win = $('#video-win');
+  function setMode(m) { win.dataset.mode = m; }
+  function fullscreen() {
+    if (document.fullscreenElement === win) document.exitFullscreen();
+    else win.requestFullscreen?.().catch(() => setMode('theater'));
+  }
+  win.querySelector('.vwin-btns').addEventListener('click', e => {
+    const v = e.target.closest('[data-v]')?.dataset.v; if (!v) return;
+    if (v === 'theater') setMode(win.dataset.mode === 'theater' ? 'mini' : 'theater');
+    if (v === 'min') setMode(win.dataset.mode === 'min' ? 'mini' : 'min');
+    if (v === 'fs') fullscreen();
+  });
+  addEventListener('keydown', e => { if (e.key === 'Escape' && win.dataset.mode === 'theater' && !document.fullscreenElement) setMode('mini'); });
 
   function playVideo(id, title) {
     net.music.set({ id, title, playing: true, pos: 0, at: Date.now(), by: myName() });
@@ -108,20 +126,19 @@ export function createMusic(net, { myName }) {
 
   // ----- المزامنة: لما الحالة المشتركة تتغير، نطبقها على البلاير عندي -----
   async function apply(s) {
-    const mini = $('#mini-player');
     if (!s?.id) {
-      player?.stopVideo?.(); current = null; mini.hidden = true;
+      player?.stopVideo?.(); current = null; win.hidden = true;
       $('.now-title', el).textContent = 'مفيش حاجة شغالة. دوّر على أغنية 🎵';
       return;
     }
-    mini.hidden = false;
+    win.hidden = false;
     $('.now-title', el).innerHTML = `🎵 <b>${esc(s.title || 'YouTube')}</b> <span class="muted">· ${esc(s.by || '')}</span>`;
-    $('#mini-title').textContent = s.title || '🎵';
+    $('#vwin-title').textContent = '📺 ' + (s.title || 'YouTube');
     await loadYT();
     if (!player) {
       await new Promise(res => {
         player = new YT.Player('yt-frame', {
-          width: 240, height: 135, videoId: s.id,
+          width: '100%', height: '100%', videoId: s.id,
           playerVars: { autoplay: 1, playsinline: 1, start: Math.floor(posOf(s)) },
           events: {
             onReady: () => { player.setVolume(settings.musicVolume); applyLocalMute(); res(); },
@@ -143,5 +160,10 @@ export function createMusic(net, { myName }) {
   }
   net.music.onChange(s => apply(s), { replay: true });
 
-  return { live: () => ({ musicOn: !!net.music.get()?.playing }) };
+  return {
+    live: () => ({ musicOn: !!net.music.get()?.playing, musicTitle: net.music.get()?.title || '' }),
+    // لما تقعد على الكنبة: الفيديو يكبر. لما تقوم: يرجع صغير
+    theater(on) { if (!net.music.get()?.id) return; if (on) setMode('theater'); else if (win.dataset.mode === 'theater') setMode('mini'); },
+    get hasVideo() { return !!net.music.get()?.id; },
+  };
 }

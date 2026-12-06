@@ -31,6 +31,8 @@
       </div>
     </div>
 
+    <div id="recent" class="recent"></div>
+
     <div class="lobby-actions">
       <div class="action-card">
         <h3>🏠 اعمل شقة جديدة</h3>
@@ -44,72 +46,92 @@
       </div>
     </div>
 
-    <div id="recent" class="recent"></div>
     <p class="lobby-foot">مجاني 100%، من غير حسابات ومن غير سيرفر. الكلام والصوت والصورة بيروحوا من جهازك لجهاز صاحبك على طول.</p>
   </div>
 </section>
 
 <!-- ======================= الشقة ======================= -->
 <section id="app" class="screen" hidden>
-  <header class="topbar">
-    <div class="tb-left">
+  <div id="stage">
+    <canvas id="canvas"></canvas>
+
+    <!-- فوق شمال: اسم الشقة -->
+    <div class="hud hud-tl glass">
       <img src="icon.svg" class="tb-logo" alt="">
-      <div class="apt">
-        <b id="apt-title">الشقة</b>
-        <span id="conn-status" class="conn">بيتصل...</span>
-      </div>
+      <div class="apt"><b id="apt-title">الشقة</b><span id="conn-status" class="conn">بيتصل...</span></div>
     </div>
-    <div id="people" class="people"></div>
-    <div class="tb-right">
-      <button id="timer-pill" class="pill" data-phase="idle">⏱ التايمر</button>
-      <button id="invite-btn" class="btn small primary">➕ ادعي صحابك</button>
-      <button id="settings-btn" class="icon-btn" title="الإعدادات">⚙️</button>
+    <!-- فوق في النص: مين موجود -->
+    <div id="people" class="hud hud-tc glass"></div>
+    <!-- فوق يمين -->
+    <div class="hud hud-tr">
+      <button id="timer-pill" class="pill glass" data-phase="idle">⏱ التايمر</button>
+      <button id="invite-btn" class="btn primary">➕ ادعي صحابك</button>
+      <button id="fs-btn" class="icon-btn glass" title="فول سكرين (F)">⛶</button>
+      <button id="settings-btn" class="icon-btn glass" title="الإعدادات">⚙️</button>
     </div>
-  </header>
-
-  <main class="main">
-    <div id="stage">
-      <canvas id="canvas"></canvas>
-      <div id="hotspot-hint" hidden></div>
-      <button id="back-to-study" class="btn primary float-cta" hidden>📚 البريك خلص! ارجع أوضة المذاكرة</button>
-      <div class="controls">
-        <button id="mic-btn" class="ctrl off" title="المايك (M)"><span>🎙️</span><small>المايك</small></button>
-        <button id="cam-btn" class="ctrl off" title="الكاميرا (C)"><span>📷</span><small>الكاميرا</small></button>
-        <div class="sep"></div>
-        <div class="emojis">
-          <button data-emoji="👏">👏</button><button data-emoji="🔥">🔥</button><button data-emoji="💪">💪</button>
-          <button data-emoji="☕">☕</button><button data-emoji="😂">😂</button><button data-emoji="❤️">❤️</button>
-        </div>
-        <div class="sep"></div>
-        <div class="goto">
-          <button class="ctrl" id="goto-btn" title="روح لأوضة"><span>🧭</span><small>روح لـ</small></button>
-          <div id="goto-menu" class="goto-menu" hidden></div>
-        </div>
-      </div>
-      <div class="move-hint">امشي بالأسهم / WASD، أو دوس على أي مكان في الشقة. اضغط <kbd>E</kbd> جنب الحاجات.</div>
+    <!-- التحكم في الكاميرا -->
+    <div class="hud cam-ctrls glass">
+      <button data-cam="left" title="لف شمال">⟲</button>
+      <button data-cam="right" title="لف يمين">⟳</button>
+      <button data-cam="in" title="قرّب">＋</button>
+      <button data-cam="out" title="بعّد">－</button>
+      <button data-cam="overview" title="شوف الشقة كلها (V)">🗺️</button>
     </div>
 
-    <aside class="dock">
-      <nav class="dock-tabs">
-        <button data-panel="tasks" class="active">✅<small>التاسكات</small></button>
-        <button data-panel="timer">⏱<small>التايمر</small></button>
-        <button data-panel="music">🎵<small>المزيكا</small></button>
-        <button data-panel="games">🎮<small>الألعاب</small></button>
-        <button data-panel="chat">💬<small>الشات</small><span class="badge" hidden></span></button>
-      </nav>
-      <div class="dock-body">
-        <section id="panel-tasks" class="panel"></section>
+    <div id="hotspot-hint" class="glass" hidden></div>
+    <div id="seat-bar" class="glass" hidden><span id="seat-text"></span><button id="stand-btn" class="btn primary">🧍 قوم <kbd>X</kbd></button></div>
+    <button id="back-to-study" class="btn primary float-cta" hidden>📚 البريك خلص! ارجع أوضة المذاكرة</button>
+
+    <!-- اللوحة الجانبية -->
+    <aside id="side" class="side glass" hidden>
+      <header class="side-head"><h3 id="side-title"></h3><button id="side-close" class="icon-btn" title="اقفل">✕</button></header>
+      <div class="side-body">
+        <section id="panel-tasks" class="panel" hidden></section>
         <section id="panel-timer" class="panel" hidden></section>
         <section id="panel-music" class="panel" hidden></section>
         <section id="panel-games" class="panel" hidden></section>
         <section id="panel-chat" class="panel" hidden></section>
       </div>
     </aside>
-  </main>
 
-  <div id="mini-player" hidden>
-    <div id="yt-frame"></div>
-    <div id="mini-title">🎵</div>
+    <!-- شباك الفيديو: صغير / شاشة كبيرة / فول سكرين -->
+    <div id="video-win" class="vwin glass" data-mode="mini" hidden>
+      <header class="vwin-head">
+        <span id="vwin-title">🎵</span>
+        <div class="vwin-btns">
+          <button data-v="theater" title="شاشة كبيرة">⤢</button>
+          <button data-v="fs" title="فول سكرين">⛶</button>
+          <button data-v="min" title="صغّر">—</button>
+        </div>
+      </header>
+      <div class="vwin-body"><div id="yt-frame"></div></div>
+    </div>
+
+    <!-- الشريط اللي تحت -->
+    <nav class="bottom-bar glass">
+      <button id="mic-btn" class="ctrl off" title="المايك (M)"><span>🎙️</span><small>المايك</small></button>
+      <button id="cam-btn" class="ctrl off" title="الكاميرا (C)"><span>📷</span><small>الكاميرا</small></button>
+      <div class="sep"></div>
+      <div class="pop-wrap">
+        <button class="ctrl" id="emoji-btn"><span>😀</span><small>رياكشن</small></button>
+        <div id="emoji-pop" class="pop glass emojis" hidden>
+          <button data-emoji="👏">👏</button><button data-emoji="🔥">🔥</button><button data-emoji="💪">💪</button>
+          <button data-emoji="☕">☕</button><button data-emoji="😂">😂</button><button data-emoji="❤️">❤️</button>
+          <button data-emoji="🎉">🎉</button><button data-emoji="😴">😴</button>
+        </div>
+      </div>
+      <div class="pop-wrap">
+        <button class="ctrl" id="goto-btn"><span>🧭</span><small>روح لـ</small></button>
+        <div id="goto-menu" class="pop glass" hidden></div>
+      </div>
+      <div class="sep"></div>
+      <button class="ctrl" data-panel="tasks"><span>✅</span><small>التاسكات</small></button>
+      <button class="ctrl" data-panel="timer"><span>⏱</span><small>التايمر</small></button>
+      <button class="ctrl" data-panel="music"><span>📺</span><small>الشاشة</small></button>
+      <button class="ctrl" data-panel="games"><span>🎮</span><small>الألعاب</small></button>
+      <button class="ctrl" data-panel="chat"><span>💬</span><small>الشات</small><i class="badge" hidden></i></button>
+    </nav>
+    <div class="move-hint">امشي بـ <kbd>WASD</kbd> أو دوس على الأرض · اسحب بالماوس عشان تلف الكاميرا · <kbd>E</kbd> تقعد أو تفتح الحاجة اللي جنبك</div>
   </div>
 </section>
 
@@ -134,6 +156,13 @@
       <div class="seg">
         <label><input type="radio" name="hear" value="room"><span>اللي معايا في نفس الأوضة</span></label>
         <label><input type="radio" name="hear" value="all"><span>كل الشقة</span></label>
+      </div>
+    </div>
+    <div class="field">
+      <span>جودة الجرافيك</span>
+      <div class="seg">
+        <label><input type="radio" name="quality" value="high"><span>عالية ✨</span></label>
+        <label><input type="radio" name="quality" value="low"><span>خفيفة (للابتوب الضعيف)</span></label>
       </div>
     </div>
     <details>
