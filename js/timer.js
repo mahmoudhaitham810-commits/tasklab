@@ -1,0 +1,113 @@
+// ============================================================
+//  timer.js — بومودورو مشترك: كل الناس شايفة نفس التايمر
+//
+//  الفكرة الذكية: مش بنبعت "فاضل كام ثانية" كل ثانية.
+//  بنبعت مرة واحدة "التايمر بيخلص الساعة كام" (endsAt)،
+//  وكل جهاز بيحسب الباقي لوحده. أقل نت وأدق.
+// ============================================================
+import { $, esc, mmss } from './ui.js';
+import { DEFAULT_TIMER } from './config.js';
+import { notify, play } from './notify.js';
+
+export function createTimer(net, { myName, goTo }) {
+  const el = $('#panel-timer');
+  let lastKey = null;
+  let state = null;
+
+  const get = () => net.timer.get() || { phase: 'idle', focus: DEFAULT_TIMER.focus, brk: DEFAULT_TIMER.brk, round: 1 };
+  const left = s => (s.paused ? s.left : s.endsAt - Date.now());
+
+  function set(patch) { net.timer.set(prev => ({ ...(prev || get()), auto: false, ...patch, by: myName() })); }
+
+  const actions = {
+    focus() { const s = get(); set({ phase: 'focus', paused: false, endsAt: Date.now() + s.focus * 60000, round: s.phase === 'idle' ? 1 : s.round }); },
+    brk()   { const s = get(); set({ phase: 'break', paused: false, endsAt: Date.now() + s.brk * 60000 }); },
+    pause() { const s = get(); if (s.phase === 'idle') return; s.paused ? set({ paused: false, endsAt: Date.now() + s.left }) : set({ paused: true, left: left(s) }); },
+    stop()  { set({ phase: 'idle', paused: false, round: 1 }); },
+  };
+
+  el.innerHTML = `
+    <div class="timer-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg"/></svg>
+      <div class="timer-center"><div class="timer-phase"></div><div class="timer-time">25:00</div><div class="timer-round"></div></div>
+    </div>
+    <div class="row gap center">
+      <button class="btn primary" data-a="focus">📚 مذاكرة</button>
+      <button class="btn green" data-a="brk">☕ بريك</button>
+      <button class="btn ghost" data-a="pause">⏸</button>
+      <button class="btn ghost" data-a="stop">⏹</button>
+    </div>
+    <div class="row gap center small-inputs">
+      <label>مذاكرة <input type="number" min="1" max="180" data-k="focus"> د</label>
+      <label>بريك <input type="number" min="1" max="60" data-k="brk"> د</label>
+    </div>
+    <p class="muted timer-by"></p>
+    <p class="hint">التايمر مشترك: أي حد يدوس ابدأ بيبدأ للكل. لما المذاكرة تخلص البريك بيبدأ لوحده، ولما البريك يخلص هيرن ويرجعكم للمذاكرة.</p>`;
+
+  el.addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) actions[a](); });
+  el.addEventListener('change', e => {
+    const k = e.target.dataset.k; if (!k) return;
+    const v = Math.max(1, Math.min(180, parseInt(e.target.value) || DEFAULT_TIMER[k]));
+    set({ [k]: v });
+  });
+
+  // لما الحالة تتغير (من عندي أو من حد تاني) بنشوف هل ده انتقال يستاهل جرس
+  net.timer.onChange(s => {
+    const key = s ? `${s.phase}:${s.endsAt}` : null;
+    if (lastKey && s && key !== lastKey && state && !s.paused) {
+      if (state.phase === 'focus' && s.phase === 'break' && s.auto) {
+        play('alarm');
+        notify(`خلصت جولة المذاكرة! بريك ${s.brk} ${s.brk > 2 && s.brk < 11 ? "دقايق" : "دقيقة"} ☕ روحوا أوضة البريك`, { icon: '⏰', kind: 'green' });
+      } else if (state.phase === 'break' && s.phase === 'focus' && s.auto) {
+        play('alarm');
+        notify('البريك خلص! يلا نرجع نذاكر 📚', { icon: '⏰', kind: 'red' });
+        showBackToStudy();
+      }
+    }
+    lastKey = key; state = s;
+  }, { replay: true });
+
+
+  function showBackToStudy() {
+    const b = $('#back-to-study');
+    b.hidden = false;
+    clearTimeout(b._t); b._t = setTimeout(() => (b.hidden = true), 20000);
+  }
+  $('#back-to-study').onclick = () => { $('#back-to-study').hidden = true; goTo('study'); };
+
+  // كل نص ثانية: نحدّث الشاشة، ولو الوقت خلص ننقل للمرحلة اللي بعدها
+  function tick() {
+    const s = get();
+    const ms = s.phase === 'idle' ? s.focus * 60000 : left(s);
+    if (s.phase !== 'idle' && !s.paused && ms <= 0) {
+      // كل الأجهزة هتحسب نفس القيمة بالظبط، فمش مهم مين يكتب الأول
+      const next = s.phase === 'focus'
+        ? { phase: 'break', endsAt: s.endsAt + s.brk * 60000, auto: true }
+        : { phase: 'focus', endsAt: s.endsAt + s.focus * 60000, round: (s.round || 1) + 1, auto: true };
+      if (next.endsAt < Date.now()) { net.timer.set({ ...s, phase: 'idle', paused: false }); } // التاب كانت نايمة كتير
+      else net.timer.set({ ...s, ...next });
+      return;
+    }
+    const total = (s.phase === 'break' ? s.brk : s.focus) * 60000;
+    $('.timer-time', el).textContent = mmss(ms);
+    $('.timer-phase', el).textContent = s.phase === 'focus' ? 'مذاكرة' : s.phase === 'break' ? 'بريك' : 'جاهزين؟';
+    $('.timer-round', el).textContent = s.phase === 'idle' ? '' : `جولة ${s.round || 1}${s.paused ? ' · متوقف' : ''}`;
+    $('.timer-by', el).innerHTML = s.by ? `آخر تحكم: ${esc(s.by)}` : '';
+    el.dataset.phase = s.phase;
+    const fg = $('.fg', el);
+    fg.style.strokeDashoffset = String(327 * (1 - Math.max(0, Math.min(1, ms / total))));
+    for (const k of ['focus', 'brk']) { const inp = $(`[data-k=${k}]`, el); if (document.activeElement !== inp) inp.value = s[k]; }
+    // البادج اللي فوق
+    const pill = $('#timer-pill');
+    pill.dataset.phase = s.phase;
+    pill.textContent = s.phase === 'idle' ? '⏱ التايمر' : `${s.phase === 'focus' ? '📚' : '☕'} ${mmss(ms)}${s.paused ? ' ⏸' : ''}`;
+    document.title = s.phase === 'idle' ? 'TaskLab' : `${mmss(ms)} ${s.phase === 'focus' ? 'مذاكرة' : 'بريك'} · TaskLab`;
+  }
+  setInterval(tick, 500); tick();
+
+  return {
+    live() {
+      const s = get();
+      return { timerPhase: s.phase, timerText: s.phase === 'idle' ? '⏱ TaskLab' : `${s.phase === 'focus' ? 'مذاكرة' : 'بريك'} ${mmss(left(s))}` };
+    },
+  };
+}

@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>TaskLab</title>
+  <meta name="description" content="شقة مذاكرة أونلاين ليك ولصحابك">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- ======================= الشاشة الأولى ======================= -->
+<section id="lobby" class="screen">
+  <div class="lobby-bg"></div>
+  <div class="lobby-card">
+    <div class="brand"><img src="icon.svg" alt=""><div><h1>TaskLab</h1><p>شقة مذاكرة أونلاين ليك ولصحابك</p></div></div>
+
+    <div class="profile-setup">
+      <label class="avatar-pick" title="اختار صورتك">
+        <img id="avatar-preview" alt="">
+        <span class="cam-ico">📷</span>
+        <input type="file" id="avatar-file" accept="image/*" hidden>
+      </label>
+      <div class="grow">
+        <input id="name-input" class="input" maxlength="20" placeholder="اسمك" autocomplete="nickname">
+        <div id="color-row" class="colors"></div>
+      </div>
+    </div>
+
+    <div class="lobby-actions">
+      <div class="action-card">
+        <h3>🏠 اعمل شقة جديدة</h3>
+        <input id="apt-name" class="input" maxlength="30" placeholder="اسم الشقة، مثلاً: شلة الكلية">
+        <button id="create-btn" class="btn primary wide">اعمل الشقة</button>
+      </div>
+      <div class="action-card">
+        <h3>🔑 ادخل شقة صاحبك</h3>
+        <input id="invite-input" class="input" placeholder="الصق لينك الدعوة هنا" dir="ltr">
+        <button id="join-btn" class="btn wide">ادخل</button>
+      </div>
+    </div>
+
+    <div id="recent" class="recent"></div>
+    <p class="lobby-foot">مجاني 100%، من غير حسابات ومن غير سيرفر. الكلام والصوت والصورة بيروحوا من جهازك لجهاز صاحبك على طول.</p>
+  </div>
+</section>
+
+<!-- ======================= الشقة ======================= -->
+<section id="app" class="screen" hidden>
+  <header class="topbar">
+    <div class="tb-left">
+      <img src="icon.svg" class="tb-logo" alt="">
+      <div class="apt">
+        <b id="apt-title">الشقة</b>
+        <span id="conn-status" class="conn">بيتصل...</span>
+      </div>
+    </div>
+    <div id="people" class="people"></div>
+    <div class="tb-right">
+      <button id="timer-pill" class="pill" data-phase="idle">⏱ التايمر</button>
+      <button id="invite-btn" class="btn small primary">➕ ادعي صحابك</button>
+      <button id="settings-btn" class="icon-btn" title="الإعدادات">⚙️</button>
+    </div>
+  </header>
+
+  <main class="main">
+    <div id="stage">
+      <canvas id="canvas"></canvas>
+      <div id="hotspot-hint" hidden></div>
+      <button id="back-to-study" class="btn primary float-cta" hidden>📚 البريك خلص! ارجع أوضة المذاكرة</button>
+      <div class="controls">
+        <button id="mic-btn" class="ctrl off" title="المايك (M)"><span>🎙️</span><small>المايك</small></button>
+        <button id="cam-btn" class="ctrl off" title="الكاميرا (C)"><span>📷</span><small>الكاميرا</small></button>
+        <div class="sep"></div>
+        <div class="emojis">
+          <button data-emoji="👏">👏</button><button data-emoji="🔥">🔥</button><button data-emoji="💪">💪</button>
+          <button data-emoji="☕">☕</button><button data-emoji="😂">😂</button><button data-emoji="❤️">❤️</button>
+        </div>
+        <div class="sep"></div>
+        <div class="goto">
+          <button class="ctrl" id="goto-btn" title="روح لأوضة"><span>🧭</span><small>روح لـ</small></button>
+          <div id="goto-menu" class="goto-menu" hidden></div>
+        </div>
+      </div>
+      <div class="move-hint">امشي بالأسهم / WASD، أو دوس على أي مكان في الشقة. اضغط <kbd>E</kbd> جنب الحاجات.</div>
+    </div>
+
+    <aside class="dock">
+      <nav class="dock-tabs">
+        <button data-panel="tasks" class="active">✅<small>التاسكات</small></button>
+        <button data-panel="timer">⏱<small>التايمر</small></button>
+        <button data-panel="music">🎵<small>المزيكا</small></button>
+        <button data-panel="games">🎮<small>الألعاب</small></button>
+        <button data-panel="chat">💬<small>الشات</small><span class="badge" hidden></span></button>
+      </nav>
+      <div class="dock-body">
+        <section id="panel-tasks" class="panel"></section>
+        <section id="panel-timer" class="panel" hidden></section>
+        <section id="panel-music" class="panel" hidden></section>
+        <section id="panel-games" class="panel" hidden></section>
+        <section id="panel-chat" class="panel" hidden></section>
+      </div>
+    </aside>
+  </main>
+
+  <div id="mini-player" hidden>
+    <div id="yt-frame"></div>
+    <div id="mini-title">🎵</div>
+  </div>
+</section>
+
+<!-- ======================= الإعدادات ======================= -->
+<dialog id="settings-dlg" class="dlg">
+  <form method="dialog">
+    <h2>⚙️ الإعدادات</h2>
+    <div class="profile-setup">
+      <label class="avatar-pick small" title="غيّر صورتك">
+        <img id="set-avatar" alt=""><span class="cam-ico">📷</span>
+        <input type="file" id="set-avatar-file" accept="image/*" hidden>
+      </label>
+      <div class="grow">
+        <input id="set-name" class="input" maxlength="20" placeholder="اسمك">
+        <div id="set-colors" class="colors"></div>
+      </div>
+    </div>
+    <label class="switch"><input type="checkbox" id="set-sound"> <span>أصوات الإشعارات</span></label>
+    <label class="switch"><input type="checkbox" id="set-notify"> <span>إشعارات المتصفح (لما حد يدخل وانت على تاب تانية)</span></label>
+    <div class="field">
+      <span>أسمع مين؟</span>
+      <div class="seg">
+        <label><input type="radio" name="hear" value="room"><span>اللي معايا في نفس الأوضة</span></label>
+        <label><input type="radio" name="hear" value="all"><span>كل الشقة</span></label>
+      </div>
+    </div>
+    <details>
+      <summary>🔎 البحث عن الأغاني جوه التطبيق (اختياري)</summary>
+      <p class="hint">من غير مفتاح، البحث بيفتح YouTube في تاب جديدة وانت تنسخ اللينك. لو عايز البحث جوه التطبيق اعمل مفتاح YouTube Data API مجاني من Google Cloud وحطه هنا. بيتحفظ على جهازك بس.</p>
+      <input id="set-ytkey" class="input" dir="ltr" placeholder="AIza...">
+    </details>
+    <div class="row gap end">
+      <button type="button" id="leave-btn" class="btn ghost danger">🚪 اخرج من الشقة</button>
+      <button class="btn primary" id="settings-save">حفظ</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="invite-dlg" class="dlg">
+  <form method="dialog">
+    <h2>➕ ادعي صحابك</h2>
+    <p>ابعت اللينك ده لصحابك. أي حد معاه اللينك يقدر يدخل الشقة في أي وقت.</p>
+    <div class="row gap"><input id="invite-link" class="input grow" readonly dir="ltr"><button type="button" id="copy-invite" class="btn primary">نسخ</button></div>
+    <p class="hint">🔒 اللينك فيه مفتاح سري. أي حد من غيره مش هيعرف يلاقي الشقة أصلاً. ابعته للناس اللي تثق فيهم بس.</p>
+    <div class="row end"><button class="btn">تمام</button></div>
+  </form>
+</dialog>
+
+<div id="toasts"></div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

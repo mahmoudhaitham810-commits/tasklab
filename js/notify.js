@@ -1,0 +1,66 @@
+// ============================================================
+//  notify.js — الإشعارات: توست جوه الصفحة + صوت + إشعار المتصفح
+// ============================================================
+import { settings } from './store.js';
+
+let audioCtx = null;
+function ctx() {
+  audioCtx ??= new (window.AudioContext || window.webkitAudioContext)();
+  if (audioCtx.state === 'suspended') audioCtx.resume();
+  return audioCtx;
+}
+
+// أصوات متولّدة بالكود (WebAudio) بدل ملفات صوت
+function tone(freq, start, dur, type = 'sine', vol = 0.18) {
+  const c = ctx(), o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0, c.currentTime + start);
+  g.gain.linearRampToValueAtTime(vol, c.currentTime + start + 0.02);
+  g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + start + dur);
+  o.connect(g).connect(c.destination);
+  o.start(c.currentTime + start); o.stop(c.currentTime + start + dur + 0.05);
+}
+
+export const sounds = {
+  join()  { tone(660, 0, 0.15); tone(880, 0.12, 0.25); },
+  leave() { tone(520, 0, 0.15); tone(390, 0.12, 0.25); },
+  pop()   { tone(900, 0, 0.08, 'triangle', 0.1); },
+  done()  { [523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.09, 0.25, 'triangle', 0.14)); },
+  // جرس التايمر: بيرن 3 مرات عشان محدش يفوته
+  alarm() { for (let r = 0; r < 3; r++) [880, 1175, 880, 1175].forEach((f, i) => tone(f, r * 1.1 + i * 0.16, 0.22, 'square', 0.08)); },
+};
+
+export function play(name) {
+  if (!settings.sound) return;
+  try { sounds[name](); } catch {}
+}
+
+export function toast(text, { icon = '🔔', kind = '' } = {}) {
+  const box = document.getElementById('toasts');
+  const el = document.createElement('div');
+  el.className = 'toast ' + kind;
+  el.innerHTML = `<span class="ti">${icon}</span><span></span>`;
+  el.lastChild.textContent = text;
+  box.appendChild(el);
+  setTimeout(() => el.classList.add('out'), 4200);
+  setTimeout(() => el.remove(), 4700);
+}
+
+// إشعار نظام التشغيل — بيظهر حتى لو إنت على تاب تانية
+export function systemNotify(title, body) {
+  if (!settings.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
+  if (document.visibilityState === 'visible' && document.hasFocus()) return; // إنت شايف التوست أصلاً
+  try { new Notification(title, { body, icon: 'icon.svg', tag: 'tasklab-' + title }); } catch {}
+}
+
+export async function askNotifyPermission() {
+  if (!('Notification' in window)) return 'unsupported';
+  if (Notification.permission === 'default') return Notification.requestPermission();
+  return Notification.permission;
+}
+
+export function notify(text, opts = {}) {
+  toast(text, opts);
+  if (opts.sound) play(opts.sound);
+  systemNotify('TaskLab', text);
+}
