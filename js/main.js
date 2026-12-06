@@ -302,9 +302,10 @@ async function enterRoom({ roomId, password, name, isNew }) {
   function sitAt(seat) {
     if (!seat) { toast('مفيش مكان فاضي هنا دلوقتي 😅', { icon: '🪑' }); return; }
     if (mine.seat) { nudgeStand(); return; }
-    mine.path = findPath(mine.x, mine.y, seat.exit.x, seat.exit.y);
-    pendingSeat = seat; pendingPanel = null;
-    if (!mine.path || !mine.path.length) arriveSeat();
+    const path = findPath(mine.x, mine.y, seat.exit.x, seat.exit.y);
+    if (!path) { toast('مش لاقي طريق للمكان ده 🤔', { icon: '🧭' }); return; }
+    mine.path = path; pendingSeat = seat; pendingPanel = null;
+    if (!path.length) arriveSeat();
   }
   function arriveSeat() {
     const seat = pendingSeat; pendingSeat = null; mine.path = null;
@@ -450,7 +451,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
       moveWithCollision(mine, (dx / n) * speed * dt, (dy / n) * speed * dt);
       mine.angle = Math.atan2(dx, dy);
       mine.walkT += dt;
-      if (mine.path && Math.hypot(mine.x - bx, mine.y - by) < 0.01) { mine.path = null; if (pendingSeat) arriveSeat(); }
+      if (mine.path && Math.hypot(mine.x - bx, mine.y - by) < 0.01) { mine.path = null; pendingSeat = null; }
     }
     sendPos(false);
 

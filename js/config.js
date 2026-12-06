@@ -29,8 +29,8 @@ export const WALLS = [
   { x: 0, y: 0, w: 16, h: 1000 }, { x: 1584, y: 0, w: 16, h: 1000 },
   { x: 752, y: 16, w: 16, h: 204 }, { x: 752, y: 320, w: 16, h: 240 },
   { x: 0, y: 552, w: 330, h: 16 }, { x: 430, y: 552, w: 700, h: 16 }, { x: 1230, y: 552, w: 370, h: 16 },
-  { x: 0, y: 652, w: 260, h: 16 }, { x: 360, y: 652, w: 490, h: 16 },
-  { x: 950, y: 652, w: 390, h: 16 }, { x: 1420, y: 652, w: 180, h: 16 },
+  { x: 0, y: 652, w: 260, h: 16 }, { x: 360, y: 652, w: 650, h: 16 },
+  { x: 1110, y: 652, w: 230, h: 16 }, { x: 1420, y: 652, w: 180, h: 16 },
   { x: 612, y: 668, w: 16, h: 332 }, { x: 1172, y: 668, w: 16, h: 332 },
 ];
 
@@ -80,7 +80,7 @@ export const FURNITURE = [
   { type: 'nightstand', x: 794, y: 700, w: 42, h: 40, solid: true },
   { type: 'bed', x: 860, y: 700, w: 110, h: 140, solid: true, color: '#ef6f8e', label: 'السرير',
     seats: [{ x: 915, y: 832, face: 's', pose: 'lie', exit: { x: 915, y: 878 } }] },
-  { type: 'wardrobe', x: 1080, y: 680, w: 80, h: 130, solid: true },
+  { type: 'wardrobe', x: 1084, y: 846, w: 76, h: 124, solid: true },
   // ---- الحمام
   { type: 'bathmat', x: 1330, y: 800, w: 120, h: 60 },
   { type: 'toilet', x: 1200, y: 684, w: 50, h: 62, solid: true, label: 'التواليت',
