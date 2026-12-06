@@ -6,6 +6,7 @@
 //  الفصل ده بيخلي الكود أبسط، ونفس الفكرة بتتعمل في ألعاب كتير.
 // ============================================================
 import * as THREE from './vendor/three.js';
+import { GLTFLoader, cloneSkinned } from './vendor/three-addons.js';
 import { WORLD, ROOMS, WALLS, FURNITURE, PX_PER_M, WALL_H } from './config.js';
 
 const S = 1 / PX_PER_M;               // بكسل → متر
@@ -308,6 +309,12 @@ class Character {
     this.root = new THREE.Group();
     this.body = new THREE.Group();               // ده اللي بيتلف لما تنام
     this.root.add(this.body);
+    this.buildBody();
+    this.buildCommon(scene);
+  }
+
+  // جسم ماينكرافت: مكعبات
+  buildBody() {
     this.shirt = new THREE.MeshStandardMaterial({ color: '#5b8def', roughness: 0.9 });
     const pants = mat(PANTS), skin = mat(SKIN), shoes = mat('#3b3b3b');
     const part = (w, h, d, m, x, y, z) => { const p = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); p.position.set(x, y, z); p.castShadow = true; return p; };
@@ -331,6 +338,10 @@ class Character {
       [this.sideMat, this.sideMat, this.hairMat, skin, this.faceMat, this.hairMat]);
     this.head.position.y = 1.65; this.head.castShadow = true;
     this.body.add(this.head);
+  }
+
+  // الحاجات المشتركة بين كل أنواع الشخصيات: الدايرة، اليافطة، الفقاعة
+  buildCommon(scene) {
     // الإطار الأخضر لما حد بيتكلم
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 32), new THREE.MeshBasicMaterial({ color: '#5cf2a0', transparent: true, opacity: 0.9 }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.02; this.ring.visible = false;
@@ -423,17 +434,11 @@ class Character {
     this.root.add(s); this.floaters.push({ s, at: now });
   }
 
-  update(p, dt, now, isMe) {
-    this.root.position.set(p.x * S, 0, p.y * S);
-    // نلف ناحية الاتجاه بنعومة (أقصر لفة)
-    let diff = (p.angle ?? 0) - this.angle;
-    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-    this.angle += diff * Math.min(1, dt * 12);
-    this.root.rotation.y = this.angle;
+  tagHeight(p) { return p.pose === 'lie' ? 1.25 : p.pose === 'sit' ? 2.0 : 2.25; }
+
+  // الوضعيات: ماشي / قاعد / نايم (للشخصية البلوكات)
+  applyPose(p, dt, now) {
     this.shirt.color.set(p.color || '#5b8def');
-    this.meRing.visible = isMe && !p.pose;
-    this.ring.visible = !!p.speaking && !p.pose;
-    // الوضعيات: ماشي / قاعد / نايم
     const sw = p.moving && !p.pose ? Math.sin(p.walkT * 11) * 0.7 : 0;
     if (p.pose === 'sit') {
       this.body.rotation.x = 0; this.body.position.set(0, -0.27, 0);
@@ -447,8 +452,19 @@ class Character {
       this.legs[0].rotation.x = sw; this.legs[1].rotation.x = -sw;
       this.arms[0].rotation.x = -sw; this.arms[1].rotation.x = sw;
     }
-    // اليافطة دايماً فوق الراس حتى لو نايم
-    const tagY = p.pose === 'lie' ? 1.25 : p.pose === 'sit' ? 2.0 : 2.25;
+  }
+
+  update(p, dt, now, isMe) {
+    this.root.position.set(p.x * S, 0, p.y * S);
+    // نلف ناحية الاتجاه بنعومة (أقصر لفة)
+    let diff = (p.angle ?? 0) - this.angle;
+    diff = Math.atan2(Math.sin(diff), Math.cos(diff));
+    this.angle += diff * Math.min(1, dt * 12);
+    this.root.rotation.y = this.angle;
+    this.meRing.visible = isMe && !p.pose;
+    this.ring.visible = !!p.speaking && !p.pose;
+    this.applyPose(p, dt, now);
+    const tagY = this.tagHeight(p);
     this.tag.position.y = tagY;
     this.bubble.position.y = tagY + 0.45;
     // الاتجاه: الـ sprites بتلف مع الـ root فلازم نرجعهم لمكانهم
@@ -466,6 +482,94 @@ class Character {
 
   dispose(scene) { scene.remove(this.root); }
 }
+
+// ============================================================
+//  الشخصية الواقعية: جسم إنسان (مانيكان) بحركة حقيقية، ووشها صورتك
+//  الموديل والحركات (idle / walk) جايين من ملف GLB واحد، وبنستخدم
+//  AnimationMixer عشان نشغلهم. القعدة والنوم بنعملهم بإننا نلف العضمة بإيدينا.
+// ============================================================
+let humanBase = null;
+let faceMask = null;
+function roundMask() {
+  // ماسك أبيض بحواف مدورة: اللي برة بيتشال (alphaTest) فالصورة تبان مدورة
+  faceMask ??= canvasTex(128, 128, (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#fff'; rr(c, 6, 6, 116, 116, 40); c.fill(); });
+  return faceMask;
+}
+
+class HumanCharacter extends Character {
+  constructor(scene, base) { super(scene, base); }
+  buildBody() {}
+  buildCommon(scene) {
+    super.buildCommon(scene);
+    const base = humanBase;
+    const model = cloneSkinned(base.scene);
+    this.bones = {};
+    this.surface = []; this.joints = [];
+    model.traverse(o => {
+      if (o.isBone) this.bones[o.name.replace(/^mixamorig:?/, '')] = o;
+      if (o.isMesh) {
+        o.castShadow = true; o.frustumCulled = false;
+        o.material = o.material.clone();
+        (o.name.includes('Joints') ? this.joints : this.surface).push(o.material);
+      }
+    });
+    this.joints.forEach(m => m.color.set('#2a2e40'));
+    this.body.add(model);
+    this.model = model;
+    this.mixer = new THREE.AnimationMixer(model);
+    const clip = n => base.animations.find(a => a.name === n);
+    this.actions = { idle: this.mixer.clipAction(clip('idle')), walk: this.mixer.clipAction(clip('walk')) };
+    this.actions.idle.play(); this.actions.walk.play();
+    this.actions.walk.setEffectiveWeight(0);
+    this.walkW = 0;
+    // الوش: لوح صغير مدوّر لازق في عضمة الراس، فبيتحرك معاها في المشي
+    this.faceMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, alphaMap: roundMask(), alphaTest: 0.5 });
+    const face = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.25), this.faceMat);
+    model.updateMatrixWorld(true);
+    face.position.set(0, 1.68, 0.125);
+    this.root.add(face); this.root.updateMatrixWorld(true);
+    this.bones.Head.attach(face);
+    this.face = face;
+  }
+  setAvatar(img) {
+    if (this.img === img) return;
+    this.img = img;
+    const apply = () => {
+      const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
+      this.photoTex = t;
+      if (!this.videoTex) { this.faceMat.map = t; this.faceMat.needsUpdate = true; }
+    };
+    img.complete && img.naturalWidth ? apply() : img.addEventListener('load', apply, { once: true });
+  }
+  tagHeight(p) { return p.pose === 'lie' ? 1.2 : p.pose === 'sit' ? 1.75 : 2.15; }
+  applyPose(p, dt) {
+    const col = p.color || '#5b8def';
+    this.surface.forEach(m => m.color.set(col));
+    // مزج ناعم بين الوقفة والمشي
+    const goal = p.moving && !p.pose ? 1 : 0;
+    this.walkW += (goal - this.walkW) * Math.min(1, dt * 8);
+    this.actions.walk.setEffectiveWeight(this.walkW);
+    this.actions.idle.setEffectiveWeight(1 - this.walkW);
+    this.actions.walk.timeScale = 1.5;
+    this.mixer.update(dt);
+    const b = this.bones;
+    if (p.pose === 'sit') {
+      // نثني الرجلين: الفخد لقدام 90° والركبة لتحت 90°، وننزل الجسم لمستوى الكرسي
+      for (const side of ['Left', 'Right']) { b[side + 'UpLeg'].rotateX(-Math.PI / 2); b[side + 'Leg'].rotateX(Math.PI / 2); }
+      if (p.typing) for (const side of ['Left', 'Right']) { b[side + 'Arm'].rotateX(-0.7); b[side + 'ForeArm'].rotateX(-0.9); }
+      this.body.rotation.x = 0; this.body.position.set(0, -0.56, -0.05);
+    } else if (p.pose === 'lie') {
+      this.body.rotation.x = -Math.PI / 2; this.body.position.set(0, 0.74, 0);
+    } else {
+      this.body.rotation.x = 0; this.body.position.set(0, 0, 0);
+    }
+  }
+}
+
+// بنحمّل الموديل مرة واحدة في الخلفية. لحد ما يخلص، الكل بيظهر بلوكات
+new GLTFLoader().loadAsync('assets/human.glb')
+  .then(g => { humanBase = g; })
+  .catch(err => console.warn('human model failed, using blocks', err));
 
 // ============================================================
 //  المشهد
@@ -647,7 +751,9 @@ export function createScene(canvas, { quality = 'high' } = {}) {
       for (const [id, ch] of chars) if (!players.has(id)) { ch.dispose(scene); chars.delete(id); }
       for (const p of players.values()) {
         let ch = chars.get(p.id);
-        if (!ch) { ch = new Character(scene); chars.set(p.id, ch); }
+        const kind = p.style === 'block' || !humanBase ? 'block' : 'human';
+        if (ch && ch.kind !== kind) { ch.dispose(scene); ch = null; }
+        if (!ch) { ch = kind === 'human' ? new HumanCharacter(scene, humanBase) : new Character(scene); ch.kind = kind; chars.set(p.id, ch); }
         if (p.img) ch.setAvatar(p.img);
         ch.setVideo(p.video || null, p.id === meId);
         ch.update(p, dt, now, p.id === meId);

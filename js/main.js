@@ -131,7 +131,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
 
   let localVideo = null, media = null, tasks = null;
   function publishProfile() {
-    net.profile.set({ name: profile.name, color: profile.color, avatar: profile.avatar || null, mic: media?.micOn || false, hasMic: media?.hasMic || false, cam: !!localVideo });
+    net.profile.set({ name: profile.name, color: profile.color, style: profile.style || 'human', avatar: profile.avatar || null, mic: media?.micOn || false, hasMic: media?.hasMic || false, cam: !!localVideo });
   }
 
   net.profile.onChange((val, { userId, self, removed, online }) => {
@@ -465,7 +465,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
         if (p.moving) p.walkT += dt;
       }
       const pr = p.id === me ? { ...profile, mic: media.micOn, hasMic: media.hasMic } : profileOf(p.id);
-      p.name = pr.name; p.color = pr.color;
+      p.name = pr.name; p.color = pr.color; p.style = pr.style || 'human';
       p.img = imageFrom(avatarOf({ ...pr, name: pr.name || '?' }));
       p.video = p.id === me ? localVideo : remoteVideos.get(p.id) || null;
       p.owner = p.id === ownerId();
@@ -525,6 +525,7 @@ function setupSettings({ onSave, onLeave }) {
     $('#set-notify').checked = settings.notify;
     $(`input[name=hear][value=${settings.hearMode}]`).checked = true;
     $(`input[name=quality][value=${settings.quality}]`).checked = true;
+    $(`input[name=style][value=${profile.style || 'human'}]`).checked = true;
     $('#set-ytkey').value = settings.ytKey;
     dlg.showModal();
   };
@@ -534,6 +535,7 @@ function setupSettings({ onSave, onLeave }) {
   };
   $('#settings-save').onclick = () => {
     draft.name = $('#set-name').value.trim() || profile.name;
+    draft.style = $('input[name=style]:checked').value;
     Object.assign(profile, draft);
     profileStore.set(profile);
     settings.sound = $('#set-sound').checked;
