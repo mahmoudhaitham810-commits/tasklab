@@ -5,7 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>7EdTech Lab</title>
   <meta name="description" content="شقة مذاكرة أونلاين ليك ولصحابك">
-  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="icon" href="favicon.png" type="image/png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -16,8 +17,14 @@
 <!-- ======================= الشاشة الأولى ======================= -->
 <section id="lobby" class="screen">
   <div class="lobby-bg"></div>
+  <!-- شريط شققك على الجنب (زي Recent chats) -->
+  <aside class="apt-sidebar glass">
+    <div class="side-head"><img src="assets/logo.png" alt=""><b>شققك</b></div>
+    <button type="button" id="side-new" class="btn primary wide">＋ شقة جديدة</button>
+    <div id="recent" class="recent"></div>
+  </aside>
   <div class="lobby-card">
-    <div class="brand"><img src="icon.svg" alt=""><div><h1>7EdTech Lab</h1><p>شقة مذاكرة أونلاين ليك ولصحابك</p></div></div>
+    <div class="brand"><img src="assets/logo.png" alt=""><div><h1>7EdTech Lab</h1><p>شقة مذاكرة أونلاين ليك ولصحابك</p></div></div>
 
     <div class="profile-setup">
       <label class="avatar-pick" title="اختار صورتك">
@@ -30,8 +37,6 @@
         <div id="color-row" class="colors"></div>
       </div>
     </div>
-
-    <div id="recent" class="recent"></div>
 
     <div class="lobby-actions">
       <div class="action-card">
@@ -56,10 +61,12 @@
     <canvas id="canvas"></canvas>
 
     <!-- فوق شمال: اسم الشقة -->
-    <div class="hud hud-tl glass">
-      <img src="icon.svg" class="tb-logo" alt="">
+    <div class="hud hud-tl glass" id="apt-switch" title="شققك" role="button" tabindex="0">
+      <img src="assets/logo.png" class="tb-logo" alt="">
       <div class="apt"><b id="apt-title">الشقة</b><span id="conn-status" class="conn">بيتصل...</span></div>
+      <span class="caret">▾</span>
     </div>
+    <div id="apt-menu" class="apt-menu glass" hidden></div>
     <!-- فوق في النص: مين موجود -->
     <div id="people" class="hud hud-tc glass"></div>
     <!-- فوق يمين -->

@@ -121,7 +121,7 @@ export function createGames(net, { myName, myRoom }) {
   });
 
   function renderResults() {
-    const res = Object.values(net.react.getAll()).filter(r => r && r.round === round);
+    const res = Object.values(net.react.getAll()).filter(r => r && r.round === round && Number.isFinite(r.ms)).map(r => ({ ...r, ms: Math.round(r.ms) }));
     res.sort((a, b) => (a.ms < 0) - (b.ms < 0) || a.ms - b.ms);
     $('.react-results', el).innerHTML = res.map((r, i) =>
       `<div class="rr"><span>${r.ms < 0 ? '💥' : ['🥇', '🥈', '🥉'][i] || '·'} ${esc(r.name)}</span><b>${r.ms < 0 ? 'بدري' : r.ms + 'ms'}</b></div>`).join('');

@@ -45,6 +45,7 @@ export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking }) {
   function watchSpeaking(userId, stream) {
     try {
       actx ??= new AudioContext();
+      if (actx.state === 'suspended') actx.resume().catch(() => {});
       const src = actx.createMediaStreamSource(stream);
       const an = actx.createAnalyser(); an.fftSize = 512;
       src.connect(an);

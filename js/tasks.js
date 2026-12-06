@@ -58,13 +58,13 @@ export function createTasks(net, { roomId, nameOf, onCounts }) {
     const all = net.tasks.getAll();
     const others = Object.entries(all).filter(([id]) => id !== me);
     $('.others', el).innerHTML = others.map(([id, list]) => {
-      list = list || [];
+      list = Array.isArray(list) ? list : [];
       const dn = list.filter(x => x.done).length;
       return `<div class="friend"><div class="who"><b>${esc(nameOf(id))}</b><span>${dn}/${list.length}</span></div>${bar(dn, list.length)}
         ${list.map(x => `<div class="task ro ${x.done ? 'done' : ''}"><span class="chk">${x.done ? '✓' : ''}</span><span class="tt">${esc(x.t)}</span></div>`).join('')}</div>`;
     }).join('') || '<p class="muted">محدش من صحابك كتب تاسكات لسه.</p>';
     const counts = {};
-    for (const [id, list] of Object.entries(all)) counts[id] = { done: (list || []).filter(x => x.done).length, total: (list || []).length };
+    for (const [id, list] of Object.entries(all)) { const l = Array.isArray(list) ? list : []; counts[id] = { done: l.filter(x => x?.done).length, total: l.length }; }
     onCounts(counts);
   }
 

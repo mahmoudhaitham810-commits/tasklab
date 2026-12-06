@@ -71,6 +71,7 @@ export function createMusic(net, { myName }) {
     window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(q), '_blank');
   });
 
+  const decode = t => { const x = document.createElement('textarea'); x.innerHTML = t; return x.value; };
   async function searchApi(q) {
     const r = $('.results', el);
     r.innerHTML = '<p class="muted">بدوّر...</p>';
@@ -79,7 +80,7 @@ export function createMusic(net, { myName }) {
       const data = await (await fetch(url)).json();
       if (data.error) throw new Error(data.error.message);
       r.innerHTML = data.items.map(it => `<button class="result" data-id="${esc(it.id.videoId)}" data-t="${esc(it.snippet.title)}">
-          <img src="${esc(it.snippet.thumbnails.default.url)}" alt=""><span>${it.snippet.title}</span></button>`).join('');
+          <img src="${esc(it.snippet.thumbnails.default.url)}" alt=""><span>${esc(decode(it.snippet.title))}</span></button>`).join('');
     } catch (err) {
       r.innerHTML = `<p class="muted">البحث وقع: ${esc(err.message)}. اتأكد من المفتاح في الإعدادات.</p>`;
     }
@@ -158,7 +159,11 @@ export function createMusic(net, { myName }) {
     else if (Math.abs(player.getCurrentTime() - posOf(s)) > 2.5) player.seekTo(posOf(s), true);
     s.playing ? player.playVideo() : player.pauseVideo();
   }
-  net.music.onChange(s => apply(s), { replay: true });
+  let queue = Promise.resolve();
+  net.music.onChange(s => {
+    if (s?.id && !/^[\w-]{11}$/.test(s.id)) return; // ID مش شبه بتاع YouTube = نتجاهله
+    queue = queue.then(() => apply(s)).catch(err => console.warn('music', err));
+  }, { replay: true });
 
   return {
     live: () => ({ musicOn: !!net.music.get()?.playing, musicTitle: net.music.get()?.title || '' }),

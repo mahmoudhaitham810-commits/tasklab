@@ -24,7 +24,8 @@ const ROOM_SPOTS = { study: [450, 600], living: [1300, 600], kitchen: [2050, 640
 const PANEL_TITLES = { tasks: '✅ التاسكات', timer: '⏱ تايمر المذاكرة', music: '📺 الشاشة والمزيكا', games: '🎮 الألعاب', chat: '💬 الشات' };
 const HOTSPOT_PANEL = { tasks: 'tasks', timer: 'timer', screen: 'music', games: 'games' };
 const SIT_TEXT = { desk: 'قاعد على المكتب 📚', pcdesk: 'قاعد على الكومبيوتر 💻', sofa: 'قاعد على الكنبة 🛋️', armchair: 'قاعد على الفوتيه 🛋️',
-  bed: 'نايم 😴 خد راحتك', gametable: 'قاعد على ترابيزة الألعاب 🎮', beanbag: 'مريّح على البين باج ☕', toilet: 'في الحمام 🚽' };
+  bed: 'نايم 😴 خد راحتك', gametable: 'قاعد على ترابيزة الألعاب 🎮', beanbag: 'مريّح على البين باج ☕', toilet: 'في الحمام 🚽',
+  diningtable: 'قاعد على السفرة 🍽️', island: 'قاعد على البار ☕' };
 
 // ============================================================
 //  1) اللوبي
@@ -39,7 +40,8 @@ function colorRow(container, onPick, selected) {
     onPick(c);
   };
 }
-const avatarOf = p => p.avatar || defaultAvatar(p.name || '?', p.color);
+const safeAvatar = a => (typeof a === 'string' && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(a) ? a : null);
+const avatarOf = p => safeAvatar(p.avatar) || defaultAvatar(String(p.name || '?'), p.color);
 
 function setupLobby() {
   const nameIn = $('#name-input');
@@ -79,16 +81,51 @@ function setupLobby() {
     enterRoom(r);
   };
 
-  // الشقق اللي دخلتها قبل كده (محفوظة على جهازك)
-  const recent = recentRooms.list();
-  $('#recent').innerHTML = recent.length ? '<h4>🏠 شققك (دوس عشان ترجع)</h4>' + recent.map(r =>
-    `<button class="recent-item" data-id="${esc(r.roomId)}"><b>${esc(r.name || 'شقة')}</b><span class="muted">${new Date(r.at).toLocaleDateString('ar-EG')}</span><span class="x" data-del="1" title="شيلها من القايمة">✕</span></button>`).join('') : '';
+  // شريط "شققك" على الجنب: كل الشقق اللي دخلتها قبل كده (محفوظة على جهازك)
+  const draw = () => renderRecent($('#recent'), { activeId: inv?.roomId, activeText: 'من لينك الدعوة' });
+  draw();
   $('#recent').onclick = e => {
     const b = e.target.closest('.recent-item'); if (!b) return;
-    if (e.target.dataset.del) { recentRooms.remove(b.dataset.id); b.remove(); return; }
-    const r = recent.find(x => x.roomId === b.dataset.id);
-    if (ready()) enterRoom(r);
+    if (e.target.closest('[data-del]')) { recentRooms.remove(b.dataset.id); draw(); return; }
+    const r = recentRooms.list().find(x => x.roomId === b.dataset.id);
+    if (r && ready()) enterRoom(r);
   };
+  $('#side-new').onclick = () => { $('#apt-name').focus(); $('#apt-name').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+
+  // لو جاي من "بدّل الشقة" جوه التطبيق، ندخل على طول من غير ما نوقفك في اللوبي
+  const auto = sessionStorage.getItem('autojoin');
+  if (auto) {
+    sessionStorage.removeItem('autojoin');
+    const r = recentRooms.list().find(x => x.roomId === auto);
+    if (r && profile.name) enterRoom(r);
+  }
+}
+
+// "من ساعة"، "امبارح"... أسهل في القراية من التاريخ
+function ago(t) {
+  const m = Math.round((Date.now() - t) / 60000);
+  if (m < 1) return 'دلوقتي';
+  if (m < 60) return `من ${m} دقيقة`;
+  const h = Math.round(m / 60);
+  if (h < 24) return h === 1 ? 'من ساعة' : `من ${h} ساعات`;
+  const d = Math.round(h / 24);
+  if (d === 1) return 'امبارح';
+  if (d < 30) return `من ${d} يوم`;
+  return new Date(t).toLocaleDateString('ar-EG');
+}
+const roomColor = id => SHIRT_COLORS[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % SHIRT_COLORS.length];
+
+// بنرسم قايمة الشقق (بتتستخدم في اللوبي وفي قايمة التبديل جوه الشقة)
+function renderRecent(el, { activeId, activeText = '', canDeleteActive = true } = {}) {
+  const list = recentRooms.list();
+  el.innerHTML = list.length ? list.map(r => {
+    const name = r.name || 'شقة';
+    const active = r.roomId === activeId;
+    return `<button type="button" class="recent-item ${active ? 'active' : ''}" data-id="${esc(r.roomId)}">
+      <span class="dot" style="background:${roomColor(r.roomId)}">${esc([...name.trim()][0] || '🏠')}</span>
+      <span class="meta"><b dir="auto">${esc(name)}</b><small>${active ? activeText : ago(r.at)}</small></span>
+      ${active && !canDeleteActive ? '' : '<span class="x" data-del="1" title="شيلها من القايمة">✕</span>'}</button>`;
+  }).join('') : '<div class="empty">لسه معندكش شقق.<br>اعمل شقة جديدة أو ادخل بلينك صاحبك</div>';
 }
 
 // ============================================================
@@ -153,6 +190,8 @@ async function enterRoom({ roomId, password, name, isNew }) {
     p.running = !!val.r;
     if (val.j !== p.jumpN) { if (!p.fresh && val.j) p.jump = 0.001; p.jumpN = val.j; }
     if (p.fresh || seat) { p.x = p.tx; p.y = p.ty; p.fresh = false; }
+    // اتنين قعدوا على نفس الكرسي في نفس اللحظة؟ صاحب الـ ID الأصغر بيكسب، والتاني يقوم
+    if (seat && seat.id === mine.seat && userId < me) { stand(); toast('حد قعد هنا قبلك بثانية 😅', { icon: '🪑' }); }
   }, { replay: true });
 
   const occupied = () => {
@@ -293,6 +332,27 @@ async function enterRoom({ roomId, password, name, isNew }) {
     onLeave: () => { media.stopAll(); net.room.leave(); location.hash = ''; location.reload(); },
   });
 
+  // ---- تبديل الشقة من فوق (زي Recent chats)
+  const aptMenu = $('#apt-menu');
+  const drawAptMenu = () => {
+    aptMenu.innerHTML = '<h4>شققك</h4><div class="recent"></div><button type="button" class="btn wide" data-lobby="1">＋ شقة جديدة / الصفحة الرئيسية</button>';
+    renderRecent($('.recent', aptMenu), { activeId: roomId, activeText: 'إنت هنا دلوقتي', canDeleteActive: false });
+  };
+  $('#apt-switch').onclick = e => { e.stopPropagation(); aptMenu.hidden = !aptMenu.hidden; if (!aptMenu.hidden) drawAptMenu(); };
+  aptMenu.onclick = e => {
+    e.stopPropagation();
+    if (e.target.closest('[data-lobby]')) { media.stopAll(); net.room.leave(); location.hash = ''; location.reload(); return; }
+    const b = e.target.closest('.recent-item'); if (!b) return;
+    if (e.target.closest('[data-del]')) { recentRooms.remove(b.dataset.id); drawAptMenu(); return; }
+    if (b.dataset.id === roomId) { aptMenu.hidden = true; return; }
+    const r = recentRooms.list().find(x => x.roomId === b.dataset.id); if (!r) return;
+    media.stopAll(); net.room.leave();
+    sessionStorage.setItem('autojoin', r.roomId);
+    location.hash = new URL(makeInviteLink(r)).hash;
+    location.reload();
+  };
+  addEventListener('click', e => { if (!aptMenu.hidden && !e.target.closest('#apt-menu')) aptMenu.hidden = true; });
+
   // ---- القعدة والقيام
   let pendingPanel = null, pendingSeat = null;
   function walkTo(x, y, panel = null) {
@@ -315,6 +375,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     Object.assign(mine, { x: seat.x, y: seat.y, angle: faceAngle(seat.face), pose: seat.pose, seat: seat.id, moving: false });
     mine.typing = ['desk', 'pcdesk'].includes(seat.furniture.type);
     sendPos(true);
+    if (seat.pose === 'sit') scene.behind(mine.angle);
     $('#seat-text').textContent = SIT_TEXT[seat.furniture.type] || 'قاعد 🪑';
     $('#seat-bar').hidden = false;
     const panel = HOTSPOT_PANEL[seat.furniture.hotspot];
@@ -381,21 +442,32 @@ async function enterRoom({ roomId, password, name, isNew }) {
   const keys = new Set();
   const typing = () => ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || $('dialog[open]');
   const MOVE_KEYS = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'];
-  // Shift = جري، Space = نط، الأسهم يمين/شمال = لف الكاميرا (زي الألعاب)
+  // بنقرا مكان الزرار على الكيبورد (KeyW) مش الحرف المكتوب، فلو الكيبورد عربي (ص ش س ي) برضه يشتغل
+  const keyOf = e => {
+    if (/^Key[A-Z]$/.test(e.code)) return e.code.slice(3).toLowerCase();
+    if (e.code === 'Space') return ' ';
+    if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') return 'shift';
+    return e.key.toLowerCase();
+  };
+  // Shift = جري، Space = نط. الكاميرا بتلف بالماوس أو بـ Q / R
   addEventListener('keydown', e => {
     if (typing()) { if (e.key === 'Escape') document.activeElement.blur(); return; }
-    const k = e.key.toLowerCase();
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+C / Ctrl+R ... دي بتاعة المتصفح مش بتاعتنا
+    const k = keyOf(e);
+    // لو فيه زرار متعلّم عليه (focus) المسافة/الأسهم هتدوسه تاني بالغلط، فنشيل الفوكس
+    if ((MOVE_KEYS.includes(k) || k === ' ') && document.activeElement?.tagName === 'BUTTON') document.activeElement.blur();
     if (MOVE_KEYS.includes(k)) {
       e.preventDefault();
-      if (mine.seat) { nudgeStand(); return; } // وانت قاعد مش هتتحرك غير لما تدوس "قوم"
-      keys.add(k);
-      if (k !== 'arrowleft' && k !== 'arrowright') { mine.path = null; pendingSeat = null; }
+      if (mine.seat) { if (!e.repeat) nudgeStand(); return; } // وانت قاعد مش هتتحرك غير لما تدوس "قوم"
+      keys.add(k); mine.path = null; pendingSeat = null;
     }
+    if (k === 'q' || k === 'r') keys.add(k);
     if (k === 'shift') keys.add('shift');
     if (k === ' ') {
       e.preventDefault();
       if (!mine.seat && !(mine.jump > 0)) { mine.jump = 0.001; mine.jumpN = (mine.jumpN || 0) + 1; }
     }
+    if (e.repeat) return; // لو ضاغط على M مثلاً، المايك ميفضلش يفتح ويقفل
     if (k === 'e' && hint) interact(hint);
     if (k === 'x' && mine.seat) stand();
     if (k === 'm') $('#mic-btn').click();
@@ -403,9 +475,9 @@ async function enterRoom({ roomId, password, name, isNew }) {
     if (k === 'f') toggleFullscreen();
     if (k === 'v') $('[data-cam=overview]').click();
     if (k === 'enter') openPanel('chat');
-    if (k === 'escape') { $$('.pop').forEach(p => (p.hidden = true)); }
+    if (k === 'escape') { $$('.pop, #apt-menu').forEach(p => (p.hidden = true)); }
   });
-  addEventListener('keyup', e => keys.delete(e.key.toLowerCase()));
+  addEventListener('keyup', e => { keys.delete(keyOf(e)); keys.delete(e.key.toLowerCase()); });
   addEventListener('blur', () => keys.clear());
   $('#hotspot-hint').onclick = () => hint && interact(hint);
 
@@ -425,16 +497,16 @@ async function enterRoom({ roomId, password, name, isNew }) {
   function frame(t) {
     const dt = Math.min(0.1, (t - last) / 1000); last = t;
     // --- الأسهم يمين/شمال بتلف الكاميرا (والشخصية بتلف معاها لما تمشي)
-    if (keys.has('arrowleft')) scene.rotate(-dt * 2.2);
-    if (keys.has('arrowright')) scene.rotate(dt * 2.2);
+    if (keys.has('q')) scene.rotate(-dt * 2.2);
+    if (keys.has('r')) scene.rotate(dt * 2.2);
     // --- حركتي (الاتجاهات بالنسبة للكاميرا: W = لقدام ناحية ما الكاميرا باصة)
     let dx = 0, dy = 0, manual = false;
     if (!mine.seat) {
       let f = 0, r = 0;
       if (keys.has('arrowup') || keys.has('w')) f += 1;
       if (keys.has('arrowdown') || keys.has('s')) f -= 1;
-      if (keys.has('d')) r += 1;
-      if (keys.has('a')) r -= 1;
+      if (keys.has('d') || keys.has('arrowright')) r += 1;
+      if (keys.has('a') || keys.has('arrowleft')) r -= 1;
       if (f || r) {
         manual = true;
         const yaw = scene.yaw;

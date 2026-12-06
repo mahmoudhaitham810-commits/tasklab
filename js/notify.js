@@ -50,7 +50,7 @@ export function toast(text, { icon = '🔔', kind = '' } = {}) {
 export function systemNotify(title, body) {
   if (!settings.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
   if (document.visibilityState === 'visible' && document.hasFocus()) return; // إنت شايف التوست أصلاً
-  try { new Notification(title, { body, icon: 'icon.svg', tag: 'tasklab-' + title }); } catch {}
+  try { new Notification(title, { body, icon: 'assets/logo.png', tag: 'tasklab-' + title }); } catch {}
 }
 
 export async function askNotifyPermission() {

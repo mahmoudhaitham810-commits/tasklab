@@ -313,7 +313,7 @@ const BUILD = {
 function drawPcIdle(c, w, h) {
   const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#1e2a4a'); g.addColorStop(1, '#3a2a5a');
   c.fillStyle = g; c.fillRect(0, 0, w, h);
-  c.fillStyle = 'rgba(255,255,255,0.85)'; c.font = '700 26px Cairo, sans-serif'; c.textAlign = 'center'; c.fillText('7EdTech Lab', w / 2, h / 2 + 8);
+  c.fillStyle = 'rgba(255,255,255,0.85)'; c.font = '700 26px Cairo, sans-serif'; c.textAlign = 'center'; c.fillText('7EdTech Lab', w / 2, h / 2 + 8, w - 20);
 }
 const CODE = [
   'import pandas as pd', 'df = pd.read_csv("grades.csv")', 'df.groupby("course").mean()', '', 'def solve(n):', '    dp = [0] * (n + 1)',
@@ -620,6 +620,7 @@ class HumanCharacter extends Character {
 }
 
 let overviewOn = false;
+const logoImg = new Image(); logoImg.src = 'assets/logo.png';
 
 // بنحمّل الموديل مرة واحدة في الخلفية. لحد ما يخلص، الكل بيظهر بلوكات
 new GLTFLoader().loadAsync('assets/human.glb')
@@ -751,10 +752,23 @@ export function createScene(canvas, { quality = 'high' } = {}) {
       const { ctx: c, canvas: cv } = api.board.userData;
       c.fillStyle = '#f7f9fc'; c.fillRect(0, 0, cv.width, cv.height);
       c.fillStyle = live.timerPhase === 'focus' ? '#e85d4a' : live.timerPhase === 'break' ? '#2f9e6e' : '#5b6b8a';
-      c.font = '800 96px Cairo, sans-serif'; c.textAlign = 'center'; c.direction = 'rtl';
-      c.fillText(boardText, cv.width / 2, cv.height / 2 + 34);
-      c.font = '600 28px Cairo, sans-serif'; c.fillStyle = '#9aa3b8';
-      c.fillText(live.timerPhase === 'focus' ? 'مذاكرة 📚' : live.timerPhase === 'break' ? 'بريك ☕' : 'التايمر', cv.width / 2, 44);
+      c.textAlign = 'center';
+      if (live.timerPhase === 'idle') {
+        // مفيش تايمر شغال: اللوجو واسم البراند (مقاس الكلام بيتظبط عشان ميتقصّش)
+        c.direction = 'ltr';
+        if (logoImg.complete && logoImg.naturalWidth) c.drawImage(logoImg, 40, cv.height / 2 - 70, 140, 140);
+        else logoImg.addEventListener('load', () => (boardText = ''), { once: true });
+        c.font = '800 64px Cairo, sans-serif'; c.fillStyle = '#1f3b8f';
+        c.fillText('7EdTech Lab', 340, cv.height / 2 + 10, cv.width - 210);
+        c.font = '600 26px Cairo, sans-serif'; c.fillStyle = '#9aa3b8'; c.direction = 'rtl';
+        c.fillText('دوس E عشان تبدأ التايمر', 340, cv.height / 2 + 60, cv.width - 210);
+      } else {
+        c.direction = 'rtl';
+        c.font = '800 96px Cairo, sans-serif';
+        c.fillText(boardText, cv.width / 2, cv.height / 2 + 34, cv.width - 40);
+        c.font = '600 28px Cairo, sans-serif'; c.fillStyle = '#9aa3b8';
+        c.fillText(live.timerPhase === 'focus' ? 'مذاكرة 📚' : 'بريك ☕', cv.width / 2, 44);
+      }
       api.board.needsUpdate = true;
     }
     if (now - lastScreens < 70) return; lastScreens = now;
@@ -814,6 +828,8 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     pick,
     get yaw() { return cam.yaw; },
     rotate(d) { camGoal.yaw += d; },
+    // نحط الكاميرا ورا ضهر الشخصية (لما تقعد مثلاً تشوف اللي قدامك)
+    behind(angle) { let d = angle + Math.PI - camGoal.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camGoal.yaw += d; },
     tilt(d) { camGoal.pitch = Math.max(-0.25, Math.min(1.25, camGoal.pitch + d)); },
     zoom(f) { camGoal.dist = Math.max(1.4, Math.min(10, camGoal.dist * f)); },
     toggleOverview() { cam.overview = !cam.overview; return cam.overview; },
