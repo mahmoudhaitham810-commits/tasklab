@@ -66,8 +66,13 @@ function drawFloor(c, r) {
     for (let yy = 0; yy < h; yy += s) for (let xx = 0; xx < w; xx += s) {
       c.fillStyle = (xx / s + yy / s) % 2 ? '#2d3a5c' : '#3a4b75'; c.fillRect(xx, yy, s, s);
     }
-  } else if (r.floor === 'carpet') {
-    c.fillStyle = '#bcaedb'; c.fillRect(0, 0, w, h);
+  } else if (r.floor === 'kitchen') {
+    const s = 60;
+    for (let yy = 0; yy < h; yy += s) for (let xx = 0; xx < w; xx += s) {
+      c.fillStyle = (xx / s + yy / s) % 2 ? '#d9dde3' : '#f2f4f7'; c.fillRect(xx, yy, s, s);
+    }
+  } else if (r.floor.startsWith('carpet')) {
+    c.fillStyle = r.floor === 'carpet2' ? '#a9cfc4' : '#bcaedb'; c.fillRect(0, 0, w, h);
     for (let i = 0; i < 1600; i++) { c.fillStyle = R() > 0.5 ? 'rgba(255,255,255,0.10)' : 'rgba(60,30,110,0.07)'; c.fillRect(R() * w, R() * h, 3, 3); }
   } else if (r.floor === 'tiles') {
     const s = 30; c.fillStyle = '#eef3f6'; c.fillRect(0, 0, w, h); c.fillStyle = '#cfdbe3';
@@ -191,9 +196,10 @@ const BUILD = {
     for (const x of [-W / 2 + 0.12, W / 2 - 0.12]) box(g, 0.24, 0.3, D, '#d9534f', x, 0.42, 0);
     for (let i = 0; i < 3; i++) box(g, (W - 0.5) / 3 - 0.04, 0.1, D - 0.3, '#e8726e', -W / 2 + 0.25 + (i + 0.5) * ((W - 0.5) / 3), 0.42, -0.1);
   },
-  armchair(g, W, D) {
+  armchair(g, W, D, f) {
     box(g, W, 0.42, D, '#3fa58a');
-    box(g, 0.25, 0.55, D, '#56c2a5', W / 2 - 0.125, 0.42, 0);
+    const bx = f.flip ? -W / 2 + 0.125 : W / 2 - 0.125;
+    box(g, 0.25, 0.55, D, '#56c2a5', bx, 0.42, 0);
     for (const z of [-D / 2 + 0.1, D / 2 - 0.1]) box(g, W, 0.25, 0.2, '#56c2a5', 0, 0.42, z);
   },
   lamp(g) {
@@ -240,7 +246,8 @@ const BUILD = {
     box(g, W, 0.55, D, '#85603f');
     const l = cyl(g, 0.08, 0.12, 0.2, '#f6d365', 0, 0.55); l.material = mat('#f6d365', { emissive: '#f6c445', emissiveIntensity: 0.6 });
   },
-  wardrobe(g, W, D) {
+  wardrobe(g, W, D, f) {
+    if (f.flip) g.rotation.y = Math.PI;
     box(g, W, 2.1, D, '#7a5235');
     box(g, 0.02, 2.0, 0.02, '#5e3e28', -W / 2 - 0.005, 0.05, 0).scale.set(1, 1, 1);
     box(g, 0.03, 0.3, 0.05, '#e8c27a', -W / 2 - 0.02, 1.0, -0.12); box(g, 0.03, 0.3, 0.05, '#e8c27a', -W / 2 - 0.02, 1.0, 0.12);
@@ -257,6 +264,45 @@ const BUILD = {
     box(g, 0.04, 0.2, 0.04, '#9aa7b8', 0, 0.85, -D / 2 + 0.08);
     box(g, W * 0.8, 0.7, 0.03, '#bfe4f5', 0, 1.2, -D / 2 - 0.01, { metalness: 0.6, roughness: 0.15 });
   },
+  kitchencounter(g, W, D) {
+    box(g, W, 0.9, D, '#e9e4dc');
+    box(g, W + 0.04, 0.05, D + 0.04, '#3b3f4e', 0, 0.9);                 // رخامة
+    for (let x = -W / 2 + 0.45; x < W / 2 - 0.2; x += 0.6) box(g, 0.5, 0.7, 0.02, '#d6cfc3', x, 0.1, D / 2 + 0.01); // ضلف
+    box(g, 0.7, 0.03, 0.5, '#1d2030', -W / 4, 0.95, 0);                    // البوتاجاز
+    for (const [x, z] of [[-0.15, -0.12], [0.15, -0.12], [-0.15, 0.12], [0.15, 0.12]]) cyl(g, 0.08, 0.08, 0.01, '#444a5c', -W / 4 + x, 0.98, z);
+    const sink = box(g, 0.6, 0.02, 0.4, '#c5ccd8', W / 4, 0.95, 0); sink.material = mat('#c5ccd8', { metalness: 0.6, roughness: 0.3 });
+    box(g, 0.04, 0.3, 0.04, '#9aa7b8', W / 4, 0.95, -0.18);
+    box(g, W, 0.7, 0.35, '#e9e4dc', 0, 1.6, -D / 2 + 0.175);              // دواليب فوق
+    cyl(g, 0.12, 0.12, 0.3, '#e85d4a', 0.3, 0.95, 0.05);                  // كاتل
+  },
+  island(g, W, D, f) {
+    box(g, W, 1.0, D, '#6b4a33');
+    box(g, W + 0.1, 0.06, D + 0.2, '#f2f4f7', 0, 1.0);
+    for (const s of f.seats) {                                             // كراسي بار عالية
+      const sx = s.x * S - (f.x + f.w / 2) * S, sz = s.y * S - (f.y + f.h / 2) * S;
+      cyl(g, 0.2, 0.2, 0.06, '#2b2f3a', sx, 0.72, sz); cyl(g, 0.03, 0.03, 0.72, '#9aa7b8', sx, 0, sz); cyl(g, 0.18, 0.2, 0.03, '#9aa7b8', sx, 0, sz);
+    }
+    for (const x of [-0.6, 0.1, 0.8]) cyl(g, 0.1, 0.08, 0.08, '#f2a93b', x, 1.06, 0);   // فاكهة
+  },
+  diningtable(g, W, D, f) {
+    box(g, W, 0.06, D, '#85603f', 0, 0.74);
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(g, 0.08, 0.74, 0.08, '#5e3e28', x * (W / 2 - 0.12), 0, z * (D / 2 - 0.12));
+    for (const s of f.seats) {
+      const sx = s.x * S - (f.x + f.w / 2) * S, sz = s.y * S - (f.y + f.h / 2) * S, back = s.face === 'n' ? 1 : -1;
+      box(g, 0.44, 0.06, 0.42, '#d7b48a', sx, 0.44, sz);
+      for (const [lx, lz] of [[-0.18, -0.17], [0.18, -0.17], [-0.18, 0.17], [0.18, 0.17]]) box(g, 0.04, 0.44, 0.04, '#5e3e28', sx + lx, 0, sz + lz);
+      box(g, 0.44, 0.55, 0.05, '#d7b48a', sx, 0.5, sz + back * 0.2);
+      // أطباق
+      cyl(g, 0.13, 0.11, 0.015, '#ffffff', sx, 0.8, sz - back * 0.75 * (D / 2) / 1);
+    }
+    cyl(g, 0.07, 0.07, 0.25, '#c8e6ff', 0, 0.8, 0);
+  },
+  pingpong(g, W, D) {
+    box(g, W, 0.05, D, '#1f5fa8', 0, 0.74);
+    for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(g, 0.06, 0.74, 0.06, '#2b2f3a', x * (W / 2 - 0.15), 0, z * (D / 2 - 0.15));
+    box(g, 0.02, 0.16, D + 0.1, '#ffffff', 0, 0.79, 0);
+    box(g, W, 0.006, 0.02, '#ffffff', 0, 0.791, 0);
+  },
   bathtub(g, W, D) {
     box(g, W, 0.55, D, '#ffffff');
     const w = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.25, D - 0.25), mat('#9fd8f2', { transparent: true, opacity: 0.85 }));
@@ -267,7 +313,7 @@ const BUILD = {
 function drawPcIdle(c, w, h) {
   const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#1e2a4a'); g.addColorStop(1, '#3a2a5a');
   c.fillStyle = g; c.fillRect(0, 0, w, h);
-  c.fillStyle = 'rgba(255,255,255,0.85)'; c.font = '700 26px Cairo, sans-serif'; c.textAlign = 'center'; c.fillText('TaskLab', w / 2, h / 2 + 8);
+  c.fillStyle = 'rgba(255,255,255,0.85)'; c.font = '700 26px Cairo, sans-serif'; c.textAlign = 'center'; c.fillText('7EdTech Lab', w / 2, h / 2 + 8);
 }
 const CODE = [
   'import pandas as pd', 'df = pd.read_csv("grades.csv")', 'df.groupby("course").mean()', '', 'def solve(n):', '    dp = [0] * (n + 1)',
@@ -455,13 +501,16 @@ class Character {
   }
 
   update(p, dt, now, isMe) {
-    this.root.position.set(p.x * S, 0, p.y * S);
+    // القفزة: قوس بسيط فوق الأرض (j من 0 لـ 1)
+    const jumpY = p.jump > 0 && !p.pose ? Math.sin(Math.min(1, p.jump) * Math.PI) * 0.45 : 0;
+    this.root.position.set(p.x * S, jumpY, p.y * S);
     // نلف ناحية الاتجاه بنعومة (أقصر لفة)
     let diff = (p.angle ?? 0) - this.angle;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     this.angle += diff * Math.min(1, dt * 12);
     this.root.rotation.y = this.angle;
-    this.meRing.visible = isMe && !p.pose;
+    this.meRing.visible = isMe && !p.pose && overviewOn;
+    this.tag.visible = !isMe || overviewOn; // اسمي مش بيظهر فوق راسي وانا ماشي بالكاميرا من ورا
     this.ring.visible = !!p.speaking && !p.pose;
     this.applyPose(p, dt, now);
     const tagY = this.tagHeight(p);
@@ -518,10 +567,10 @@ class HumanCharacter extends Character {
     this.model = model;
     this.mixer = new THREE.AnimationMixer(model);
     const clip = n => base.animations.find(a => a.name === n);
-    this.actions = { idle: this.mixer.clipAction(clip('idle')), walk: this.mixer.clipAction(clip('walk')) };
-    this.actions.idle.play(); this.actions.walk.play();
-    this.actions.walk.setEffectiveWeight(0);
-    this.walkW = 0;
+    this.actions = { idle: this.mixer.clipAction(clip('idle')), walk: this.mixer.clipAction(clip('walk')), run: this.mixer.clipAction(clip('run')) };
+    for (const a of Object.values(this.actions)) a.play();
+    this.actions.walk.setEffectiveWeight(0); this.actions.run.setEffectiveWeight(0);
+    this.walkW = 0; this.runW = 0;
     // الوش: لوح صغير مدوّر لازق في عضمة الراس، فبيتحرك معاها في المشي
     this.faceMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, alphaMap: roundMask(), alphaTest: 0.5 });
     const face = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.25), this.faceMat);
@@ -546,10 +595,14 @@ class HumanCharacter extends Character {
     const col = p.color || '#5b8def';
     this.surface.forEach(m => m.color.set(col));
     // مزج ناعم بين الوقفة والمشي
-    const goal = p.moving && !p.pose ? 1 : 0;
-    this.walkW += (goal - this.walkW) * Math.min(1, dt * 8);
+    // مزج ناعم بين الوقفة والمشي والجري (Shift)
+    const moving = p.moving && !p.pose;
+    const k = Math.min(1, dt * 8);
+    this.walkW += ((moving && !p.running ? 1 : 0) - this.walkW) * k;
+    this.runW += ((moving && p.running ? 1 : 0) - this.runW) * k;
     this.actions.walk.setEffectiveWeight(this.walkW);
-    this.actions.idle.setEffectiveWeight(1 - this.walkW);
+    this.actions.run.setEffectiveWeight(this.runW);
+    this.actions.idle.setEffectiveWeight(Math.max(0, 1 - this.walkW - this.runW));
     this.actions.walk.timeScale = 1.5;
     this.mixer.update(dt);
     const b = this.bones;
@@ -565,6 +618,8 @@ class HumanCharacter extends Character {
     }
   }
 }
+
+let overviewOn = false;
 
 // بنحمّل الموديل مرة واحدة في الخلفية. لحد ما يخلص، الكل بيظهر بلوكات
 new GLTFLoader().loadAsync('assets/human.glb')
@@ -583,15 +638,15 @@ export function createScene(canvas, { quality = 'high' } = {}) {
 
   const scene = new THREE.Scene();
   scene.background = new THREE.Color('#1a1d2b');
-  const camera = new THREE.PerspectiveCamera(42, 1, 0.1, 200);
+  const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 200);
 
   // إضاءة: سما ناعمة + شمس عاملة ضل
   scene.add(new THREE.HemisphereLight('#ffffff', '#5a5f80', 1.4));
   const sun = new THREE.DirectionalLight('#fff4e0', 1.9);
   const cx = WORLD.w * S / 2, cz = WORLD.h * S / 2;
   sun.position.set(cx - 8, 22, cz + 10); sun.target.position.set(cx, 0, cz);
-  sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
-  Object.assign(sun.shadow.camera, { left: -18, right: 18, top: 14, bottom: -14, near: 1, far: 60 });
+  sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
+  Object.assign(sun.shadow.camera, { left: -24, right: 24, top: 17, bottom: -17, near: 1, far: 80 });
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
 
@@ -599,7 +654,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   const pickables = [];
 
   // أرض تحت الشقة
-  const ground = new THREE.Mesh(new THREE.PlaneGeometry(80, 80), new THREE.MeshStandardMaterial({ color: '#232738' }));
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), new THREE.MeshStandardMaterial({ color: '#232738' }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(cx, -0.02, cz); ground.receiveShadow = true; scene.add(ground);
 
   for (const r of ROOMS) {
@@ -630,9 +685,23 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     g.traverse(o => { if (o.isMesh) { o.userData.furniture = f; pickables.push(o); } });
     scene.add(g); furnitureGroups.set(f, g);
   }
-  // لمبة دافية في الليفينج وأوضة النوم
-  for (const [x, y, c] of [[1528, 492, '#ffd27a'], [815, 715, '#ffd27a'], [400, 300, '#fff1d6']]) {
-    const l = new THREE.PointLight(c, 6, 7, 1.6); l.position.set(x * S, 1.6, y * S); scene.add(l);
+  // ---------- السقف + لمبة في كل أوضة ----------
+  // السقف مش بيعمل ضل (castShadow = false) عشان الشمس تفضل تنوّر جوه
+  const ceilings = new THREE.Group(); scene.add(ceilings);
+  const ceilMat = new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 1 });
+  const lampMat = new THREE.MeshStandardMaterial({ color: '#fff6dd', emissive: '#fff1c4', emissiveIntensity: 1.2 });
+  const roomLights = [];
+  for (const r of ROOMS) {
+    const c = new THREE.Mesh(new THREE.PlaneGeometry(r.w * S, r.h * S), ceilMat);
+    c.rotation.x = Math.PI / 2; c.position.set((r.x + r.w / 2) * S, WALL_H, (r.y + r.h / 2) * S);
+    ceilings.add(c);
+    const spots = r.id === 'hall' ? [0.2, 0.5, 0.8].map(k => [r.x + r.w * k, r.y + r.h / 2]) : [[r.x + r.w / 2, r.y + r.h / 2]];
+    for (const [x, y] of spots) {
+      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.05, 24), lampMat);
+      disc.position.set(x * S, WALL_H - 0.03, y * S); ceilings.add(disc);
+      const l = new THREE.PointLight('#fff1d6', quality === 'high' ? 14 : 0, Math.max(r.w, r.h) * S * 0.9, 1.2);
+      l.position.set(x * S, WALL_H - 0.4, y * S); scene.add(l); roomLights.push(l);
+    }
   }
 
   // علامة المكان اللي رايحله + إطار حوالين الحاجة اللي جنبك
@@ -640,35 +709,38 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   target.rotation.x = -Math.PI / 2; target.visible = false; scene.add(target);
   const hl = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color('#5cf2a0')); hl.visible = false; scene.add(hl);
 
-  // ---------- الكاميرا: بتمشي ورا شخصيتك، وتقدر تلفها وتقرب وتبعد ----------
-  const cam = { yaw: 0, pitch: 0.95, dist: 10, tx: cx, tz: cz, overview: false };
-  const camGoal = { yaw: 0, pitch: 0.95, dist: 10 };
+  // ---------- الكاميرا: ورا الشخصية زي الألعاب (Third-person) ----------
+  // الكاميرا بتدور حوالين راسك. ولو فيه حيطة بينك وبينها، بتقرّب لحد قبل الحيطة
+  // بدل ما تعدّي منها (Camera collision) — ودي نفس فكرة GTA وأي لعبة 3D.
+  const cam = { yaw: Math.PI, pitch: 0.28, dist: 3.4, cur: 3.4, overview: false, tx: cx, ty: 1.5, tz: cz };
+  const camGoal = { yaw: Math.PI, pitch: 0.28, dist: 3.4 };
+  const camRay = new THREE.Ray(), hitP = new THREE.Vector3(), tgt = new THREE.Vector3(), dir = new THREE.Vector3();
+  const camBoxes = walls.map(w => w.userData.box.clone().expandByScalar(0.18));
   function updateCamera(dt, focus) {
     const ov = cam.overview;
-    const gy = camGoal.yaw, gp = ov ? 1.25 : camGoal.pitch, gd = ov ? 26 : camGoal.dist;
-    const k = Math.min(1, dt * 6);
-    cam.yaw += (gy - cam.yaw) * k; cam.pitch += (gp - cam.pitch) * k; cam.dist += (gd - cam.dist) * k;
-    const fx = ov ? cx : focus.x * S, fz = ov ? cz + 0.5 : focus.y * S;
-    cam.tx += (fx - cam.tx) * Math.min(1, dt * 5); cam.tz += (fz - cam.tz) * Math.min(1, dt * 5);
+    const k = Math.min(1, dt * 10);
+    cam.yaw += (camGoal.yaw - cam.yaw) * k;
+    cam.pitch += ((ov ? 1.2 : camGoal.pitch) - cam.pitch) * k;
+    const headY = focus.pose === 'lie' ? 1.0 : focus.pose === 'sit' ? 1.15 : 1.55;
+    const fx = ov ? cx : focus.x * S, fz = ov ? cz : focus.y * S, fy = ov ? 0 : headY;
+    const f = Math.min(1, dt * 12);
+    cam.tx += (fx - cam.tx) * f; cam.ty += (fy - cam.ty) * f; cam.tz += (fz - cam.tz) * f;
+    tgt.set(cam.tx, cam.ty, cam.tz);
+    const want = ov ? 40 : camGoal.dist;
     const cp = Math.cos(cam.pitch);
-    camera.position.set(cam.tx + Math.sin(cam.yaw) * cp * cam.dist, 0.9 + Math.sin(cam.pitch) * cam.dist, cam.tz + Math.cos(cam.yaw) * cp * cam.dist);
-    camera.lookAt(cam.tx, 0.9, cam.tz);
-  }
-
-  // "Cutaway" زي لعبة The Sims: الحيطان اللي في ناحية الكاميرا بتقصر
-  // عشان تشوف شخصيتك والأوضة دايماً، والحيطان اللي ورا بتفضل طويلة
-  const camDir = new THREE.Vector2();
-  function cutWalls(focus, dt) {
-    camDir.set(camera.position.x - focus.x * S, camera.position.z - focus.y * S).normalize();
-    const px = focus.x * S, pz = focus.y * S;
-    for (const w of walls) {
-      const b = w.userData.box;
-      const nx = Math.max(b.min.x, Math.min(px, b.max.x)) - px, nz = Math.max(b.min.z, Math.min(pz, b.max.z)) - pz;
-      const front = nx * camDir.x + nz * camDir.y > 0.25;
-      const goal = cam.overview ? (front ? 0.12 : 0.55) : front ? 0.12 : 1;
-      w.scale.y += (goal - w.scale.y) * Math.min(1, dt * 8);
-      w.position.y = (WALL_H * w.scale.y) / 2;
+    dir.set(Math.sin(cam.yaw) * cp, Math.sin(cam.pitch), Math.cos(cam.yaw) * cp).normalize();
+    let allowed = want;
+    if (!ov) {
+      camRay.set(tgt, dir);
+      for (const bx of camBoxes) { const h = camRay.intersectBox(bx, hitP); if (h) allowed = Math.min(allowed, tgt.distanceTo(hitP) - 0.1); }
+      if (dir.y > 0) allowed = Math.min(allowed, (WALL_H - 0.15 - tgt.y) / dir.y);   // متخبطش في السقف
+      allowed = Math.max(0.35, allowed);
     }
+    // بتقرّب بسرعة لو فيه حيطة، وبترجع لمكانها بهدوء
+    cam.cur += (allowed - cam.cur) * Math.min(1, dt * (allowed < cam.cur ? 25 : 4));
+    camera.position.copy(tgt).addScaledVector(dir, cam.cur);
+    camera.lookAt(tgt);
+    ceilings.visible = !ov;
   }
 
   // ---------- الشاشات الحية ----------
@@ -742,12 +814,13 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     pick,
     get yaw() { return cam.yaw; },
     rotate(d) { camGoal.yaw += d; },
-    tilt(d) { camGoal.pitch = Math.max(0.45, Math.min(1.45, camGoal.pitch + d)); },
-    zoom(f) { camGoal.dist = Math.max(4, Math.min(22, camGoal.dist * f)); },
+    tilt(d) { camGoal.pitch = Math.max(-0.25, Math.min(1.25, camGoal.pitch + d)); },
+    zoom(f) { camGoal.dist = Math.max(1.4, Math.min(10, camGoal.dist * f)); },
     toggleOverview() { cam.overview = !cam.overview; return cam.overview; },
     get overview() { return cam.overview; },
-    setQuality(q) { quality = q; renderer.shadowMap.enabled = q === 'high'; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => (m.needsUpdate = true)); }); resize(); },
+    setQuality(q) { quality = q; renderer.shadowMap.enabled = q === 'high'; roomLights.forEach(l => (l.intensity = q === 'high' ? 14 : 0)); scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => (m.needsUpdate = true)); }); resize(); },
     frame({ players, meId, live, dt, now, focus, hint, pathEnd }) {
+      overviewOn = cam.overview;
       for (const [id, ch] of chars) if (!players.has(id)) { ch.dispose(scene); chars.delete(id); }
       for (const p of players.values()) {
         let ch = chars.get(p.id);
@@ -763,7 +836,6 @@ export function createScene(canvas, { quality = 'high' } = {}) {
       if (hint) { hl.box.setFromObject(furnitureGroups.get(hint)); hl.visible = true; } else hl.visible = false;
       updateScreens(now, live);
       updateCamera(dt, focus);
-      cutWalls(cam.overview ? { x: cx / S, y: cz / S } : focus, dt);
       renderer.render(scene, camera);
     },
   };

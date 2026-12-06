@@ -20,7 +20,7 @@ const TEST_MODE = new URLSearchParams(location.search).has('test');
 settings.quality ??= 'high';
 
 // مكان مريح نروحله في كل أوضة لما تختارها من قايمة "روح لـ"
-const ROOM_SPOTS = { study: [380, 300], living: [1130, 480], hall: [800, 610], break: [380, 740], bed: [815, 900], bath: [1300, 900] };
+const ROOM_SPOTS = { study: [450, 600], living: [1300, 600], kitchen: [2050, 640], hall: [1200, 810], break: [400, 1100], bed: [1150, 1050], bath: [1700, 1050], bed2: [2150, 1050] };
 const PANEL_TITLES = { tasks: '✅ التاسكات', timer: '⏱ تايمر المذاكرة', music: '📺 الشاشة والمزيكا', games: '🎮 الألعاب', chat: '💬 الشات' };
 const HOTSPOT_PANEL = { tasks: 'tasks', timer: 'timer', screen: 'music', games: 'games' };
 const SIT_TEXT = { desk: 'قاعد على المكتب 📚', pcdesk: 'قاعد على الكومبيوتر 💻', sofa: 'قاعد على الكنبة 🛋️', armchair: 'قاعد على الفوتيه 🛋️',
@@ -150,6 +150,8 @@ async function enterRoom({ roomId, password, name, isNew }) {
     const seat = val.s ? seatById(val.s) : null;
     p.seat = seat?.id || null; p.pose = seat?.pose || null; p.typing = seat && ['desk', 'pcdesk'].includes(seat.furniture.type);
     p.tx = seat ? seat.x : val.x; p.ty = seat ? seat.y : val.y; p.angle = val.a ?? 0;
+    p.running = !!val.r;
+    if (val.j !== p.jumpN) { if (!p.fresh && val.j) p.jump = 0.001; p.jumpN = val.j; }
     if (p.fresh || seat) { p.x = p.tx; p.y = p.ty; p.fresh = false; }
   }, { replay: true });
 
@@ -379,13 +381,20 @@ async function enterRoom({ roomId, password, name, isNew }) {
   const keys = new Set();
   const typing = () => ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || $('dialog[open]');
   const MOVE_KEYS = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'];
+  // Shift = جري، Space = نط، الأسهم يمين/شمال = لف الكاميرا (زي الألعاب)
   addEventListener('keydown', e => {
     if (typing()) { if (e.key === 'Escape') document.activeElement.blur(); return; }
     const k = e.key.toLowerCase();
     if (MOVE_KEYS.includes(k)) {
       e.preventDefault();
       if (mine.seat) { nudgeStand(); return; } // وانت قاعد مش هتتحرك غير لما تدوس "قوم"
-      keys.add(k); mine.path = null; pendingSeat = null;
+      keys.add(k);
+      if (k !== 'arrowleft' && k !== 'arrowright') { mine.path = null; pendingSeat = null; }
+    }
+    if (k === 'shift') keys.add('shift');
+    if (k === ' ') {
+      e.preventDefault();
+      if (!mine.seat && !(mine.jump > 0)) { mine.jump = 0.001; mine.jumpN = (mine.jumpN || 0) + 1; }
     }
     if (k === 'e' && hint) interact(hint);
     if (k === 'x' && mine.seat) stand();
@@ -403,10 +412,10 @@ async function enterRoom({ roomId, password, name, isNew }) {
   // ---- بنبعت مكاني (10 مرات في الثانية بالكتير)
   let lastSent = 0, lastSentKey = '';
   function sendPos(force) {
-    const key = `${Math.round(mine.x)},${Math.round(mine.y)},${mine.seat},${mine.angle.toFixed(1)}`;
+    const key = `${Math.round(mine.x)},${Math.round(mine.y)},${mine.seat},${mine.angle.toFixed(1)},${mine.running},${mine.jumpN}`;
     const now = performance.now();
     if (!force && (key === lastSentKey || now - lastSent < 100)) return;
-    net.pos.set({ x: Math.round(mine.x), y: Math.round(mine.y), a: +mine.angle.toFixed(2), s: mine.seat });
+    net.pos.set({ x: Math.round(mine.x), y: Math.round(mine.y), a: +mine.angle.toFixed(2), s: mine.seat, r: mine.running ? 1 : 0, j: mine.jumpN || 0 });
     lastSent = now; lastSentKey = key;
   }
 
@@ -415,16 +424,19 @@ async function enterRoom({ roomId, password, name, isNew }) {
 
   function frame(t) {
     const dt = Math.min(0.1, (t - last) / 1000); last = t;
-    const speed = 190;
+    // --- الأسهم يمين/شمال بتلف الكاميرا (والشخصية بتلف معاها لما تمشي)
+    if (keys.has('arrowleft')) scene.rotate(-dt * 2.2);
+    if (keys.has('arrowright')) scene.rotate(dt * 2.2);
     // --- حركتي (الاتجاهات بالنسبة للكاميرا: W = لقدام ناحية ما الكاميرا باصة)
-    let dx = 0, dy = 0;
+    let dx = 0, dy = 0, manual = false;
     if (!mine.seat) {
       let f = 0, r = 0;
       if (keys.has('arrowup') || keys.has('w')) f += 1;
       if (keys.has('arrowdown') || keys.has('s')) f -= 1;
-      if (keys.has('arrowright') || keys.has('d')) r += 1;
-      if (keys.has('arrowleft') || keys.has('a')) r -= 1;
+      if (keys.has('d')) r += 1;
+      if (keys.has('a')) r -= 1;
       if (f || r) {
+        manual = true;
         const yaw = scene.yaw;
         dx = -Math.sin(yaw) * f + Math.cos(yaw) * r;
         dy = -Math.cos(yaw) * f - Math.sin(yaw) * r;
@@ -432,7 +444,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
         const target = mine.path[0];
         const ddx = target.x - mine.x, ddy = target.y - mine.y, d = Math.hypot(ddx, ddy);
         // لو الخطوة دي أكبر من المسافة الباقية، نوصل للنقطة على طول (من غير ما "نعدّيها" ونرجع)
-        if (d <= Math.max(4, speed * dt)) {
+        if (d <= Math.max(4, 190 * dt)) {
           mine.x = target.x; mine.y = target.y;
           if (d > 0.5) { mine.angle = Math.atan2(ddx, ddy); mine.walkT += dt; }
           mine.path.shift();
@@ -445,6 +457,8 @@ async function enterRoom({ roomId, password, name, isNew }) {
       }
     }
     mine.moving = !!(dx || dy);
+    mine.running = manual && keys.has('shift');
+    const speed = mine.running ? 340 : 190;
     if (mine.moving) {
       const n = Math.hypot(dx, dy);
       const bx = mine.x, by = mine.y;
@@ -454,6 +468,8 @@ async function enterRoom({ roomId, password, name, isNew }) {
       if (mine.path && Math.hypot(mine.x - bx, mine.y - by) < 0.01) { mine.path = null; pendingSeat = null; }
     }
     sendPos(false);
+    // النطة بتاخد نص ثانية تقريباً
+    for (const p of players.values()) if (p.jump > 0) { p.jump += dt / 0.55; if (p.jump >= 1) p.jump = 0; }
 
     // --- الناس التانية: بنتحرك ناحية آخر مكان وصلنا بنعومة
     for (const p of players.values()) {

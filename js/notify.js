@@ -62,5 +62,5 @@ export async function askNotifyPermission() {
 export function notify(text, opts = {}) {
   toast(text, opts);
   if (opts.sound) play(opts.sound);
-  systemNotify('TaskLab', text);
+  systemNotify('7EdTech Lab', text);
 }

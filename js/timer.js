@@ -100,14 +100,14 @@ export function createTimer(net, { myName, goTo }) {
     const pill = $('#timer-pill');
     pill.dataset.phase = s.phase;
     pill.textContent = s.phase === 'idle' ? '⏱ التايمر' : `${s.phase === 'focus' ? '📚' : '☕'} ${mmss(ms)}${s.paused ? ' ⏸' : ''}`;
-    document.title = s.phase === 'idle' ? 'TaskLab' : `${mmss(ms)} ${s.phase === 'focus' ? 'مذاكرة' : 'بريك'} · TaskLab`;
+    document.title = s.phase === 'idle' ? '7EdTech Lab' : `${mmss(ms)} ${s.phase === 'focus' ? 'مذاكرة' : 'بريك'} · 7EdTech Lab`;
   }
   setInterval(tick, 500); tick();
 
   return {
     live() {
       const s = get();
-      return { timerPhase: s.phase, timerText: s.phase === 'idle' ? '⏱ TaskLab' : `${s.phase === 'focus' ? 'مذاكرة' : 'بريك'} ${mmss(left(s))}` };
+      return { timerPhase: s.phase, timerText: s.phase === 'idle' ? '⏱ 7EdTech Lab' : `${s.phase === 'focus' ? 'مذاكرة' : 'بريك'} ${mmss(left(s))}` };
     },
   };
 }
