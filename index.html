@@ -21,6 +21,7 @@
   <aside class="apt-sidebar glass">
     <div class="side-head"><img src="assets/logo.png" alt=""><b>شققك</b></div>
     <button type="button" id="side-new" class="btn primary wide">＋ شقة جديدة</button>
+    <button type="button" class="btn wide friends-side" data-friends>👥 أصحابي <small class="on-count"></small><i class="badge" hidden></i></button>
     <div id="recent" class="recent"></div>
   </aside>
   <div class="lobby-card">
@@ -63,7 +64,7 @@
     <!-- top: apartment name -->
     <div class="hud hud-tl glass" id="apt-switch" title="شققك" role="button" tabindex="0">
       <img src="assets/logo.png" class="tb-logo" alt="">
-      <div class="apt"><b id="apt-title">الشقة</b><span id="conn-status" class="conn">بيتصل...</span></div>
+      <div class="apt"><b id="apt-title" dir="auto">الشقة</b><span id="conn-status" class="conn">بيتصل...</span></div>
       <span class="caret">▾</span>
     </div>
     <div id="apt-menu" class="apt-menu glass" hidden></div>
@@ -73,6 +74,7 @@
     <div class="hud hud-tr">
       <button id="timer-pill" class="pill glass" data-phase="idle">⏱ التايمر</button>
       <button id="invite-btn" class="btn primary">➕ ادعي صحابك</button>
+      <button id="friends-btn" class="icon-btn glass" data-friends title="أصحابي">👥<i class="badge" hidden></i></button>
       <button id="fs-btn" class="icon-btn glass" title="فول سكرين (F)">⛶</button>
       <button id="settings-btn" class="icon-btn glass" title="الإعدادات">⚙️</button>
     </div>
@@ -201,6 +203,35 @@
     <p>ابعت اللينك ده لصحابك. أي حد معاه اللينك يقدر يدخل الشقة في أي وقت.</p>
     <div class="row gap"><input id="invite-link" class="input grow" readonly dir="ltr"><button type="button" id="copy-invite" class="btn primary">نسخ</button></div>
     <p class="hint">🔒 اللينك فيه مفتاح سري. أي حد من غيره مش هيعرف يلاقي الشقة أصلاً. ابعته للناس اللي تثق فيهم بس.</p>
+    <div class="row end"><button class="btn">تمام</button></div>
+  </form>
+</dialog>
+
+<dialog id="friends-dlg" class="dlg friends-dlg">
+  <form method="dialog">
+    <h2>👥 أصحابي</h2>
+    <div class="my-id">
+      <span>الـ ID بتاعك</span>
+      <code id="my-friend-id" dir="ltr"></code>
+      <button type="button" id="copy-friend-id" class="btn small primary">نسخ</button>
+    </div>
+    <p class="hint">ابعته لصاحبك مرة واحدة بس. بعد ما يبقى عندك في الأصحاب تقدر تستدعيه لأي شقة من غير لينكات.</p>
+    <div class="row gap">
+      <input id="add-friend-input" class="input grow" dir="ltr" placeholder="7ED-XXXXXX" maxlength="14" autocomplete="off" spellcheck="false">
+      <button type="button" id="add-friend-btn" class="btn primary">➕ ضيف صاحب</button>
+    </div>
+    <p id="add-friend-msg" class="hint"></p>
+    <div id="friends-lists" class="friends-lists"></div>
+    <details>
+      <summary>📲 تفتح من جهاز تاني؟</summary>
+      <p class="hint">الأصحاب متسجلين على الجهاز ده بس. عشان تنقلهم: اعمل كود هنا، وانسخه، والصقه في نفس المكان على الجهاز التاني ودوس «استرجع». متبعتش الكود لحد، ده زي الباسورد بتاعك.</p>
+      <textarea id="friends-backup" class="input" rows="2" dir="ltr" spellcheck="false"></textarea>
+      <div class="row gap end">
+        <button type="button" id="friends-export" class="btn small">اعمل كود</button>
+        <button type="button" id="friends-import" class="btn small primary">استرجع</button>
+      </div>
+      <p id="backup-msg" class="hint"></p>
+    </details>
     <div class="row end"><button class="btn">تمام</button></div>
   </form>
 </dialog>

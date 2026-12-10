@@ -9,13 +9,23 @@
 import { joinRoom } from './vendor/trystero.js';
 import { APP_ID } from './config.js';
 
-export async function connect({ roomId, password, testMode }) {
-  // optional: ?relay=wss://... to use your own relay instead of the public ones
+// optional: ?relay=wss://... to use your own relay instead of the public ones
+function relayConfig() {
   const relays = new URLSearchParams(location.search).getAll('relay');
+  return relays.length ? { relayConfig: { urls: relays, redundancy: relays.length } } : {};
+}
+
+// A small side room used by the friends system (inboxes and friend-to-friend
+// links). It uses throwaway peer ids, so several tabs never clash.
+export function openRoom(roomId, password) {
+  return joinRoom({ appId: APP_ID, ...relayConfig(), password, identity: 'none' }, roomId);
+}
+
+export async function connect({ roomId, password, testMode }) {
   const room = joinRoom(
     {
       appId: APP_ID,
-      ...(relays.length ? { relayConfig: { urls: relays, redundancy: relays.length } } : {}),
+      ...relayConfig(),
       password,                                   // encrypts the signaling, so only people with the link can join
       ...(testMode ? { identity: 'none' } : {}),  // separate identities per tab when testing on one machine
     },

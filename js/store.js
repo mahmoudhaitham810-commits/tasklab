@@ -44,3 +44,26 @@ export const taskStore = {
   get: roomId => load('tasks:' + roomId, []),
   set: (roomId, t) => save('tasks:' + roomId, t),
 };
+
+// ---- friends
+// Your friend ID is made once on this device and never changes (unless you
+// import a backup from another device). It is not a secret: you share it so
+// people can send you a request.
+const ID_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I/L to avoid typos
+export const FRIEND_ID_RE = /^7ED-[ABCDEFGHJKMNPQRSTUVWXYZ2-9]{6}$/;
+const newFriendId = () => '7ED-' + [...crypto.getRandomValues(new Uint8Array(6))].map(b => ID_ALPHABET[b % ID_ALPHABET.length]).join('');
+
+export const friendStore = {
+  myId() {
+    let id = load('me', null)?.id;
+    if (!FRIEND_ID_RE.test(id || '')) { id = newFriendId(); save('me', { id }); }
+    return id;
+  },
+  setMyId: id => save('me', { id }),
+  friends: () => load('friends', []).filter(f => f && FRIEND_ID_RE.test(f.id) && typeof f.key === 'string'),
+  saveFriends: l => save('friends', l),
+  requests: () => load('requests', []).filter(r => r && FRIEND_ID_RE.test(r.id) && typeof r.key === 'string'),
+  saveRequests: l => save('requests', l),
+  declined: () => load('declined', []),
+  saveDeclined: l => save('declined', l.slice(-100)),
+};

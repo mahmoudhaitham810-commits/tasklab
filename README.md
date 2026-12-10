@@ -20,6 +20,7 @@ It runs entirely in the browser. There is no backend, no database and no account
 - **Break room games:** tic-tac-toe and a reaction-speed game.
 - **Chat**, emoji reactions and join notifications.
 - **Invite links.** Create an apartment, share the link, and friends can join at any time. Your apartments are listed in a sidebar so you can switch between them.
+- **Friends.** Every device gets a short friend ID like `7ED-K4P9QZ`. Add someone by their ID once, and from then on you can see when they're online, which apartment they're in, and summon them to yours with one click (or knock to join theirs). No accounts and no database.
 - Works on phones with an on-screen joystick.
 
 | | |
@@ -56,6 +57,7 @@ It runs entirely in the browser. There is no backend, no database and no account
 - **2D logic, 3D rendering.** Collisions, pathfinding (BFS on a 20 px grid) and seats work on a flat 2D floor plan in `map.js`. `scene3d.js` only draws it with Three.js, mapping (x, y) to (x, z) at 60 px per meter.
 - **Characters.** The realistic character is the rigged "Xbot" model from the Three.js examples. Idle, walk and run are blended with an `AnimationMixer`; sitting, lying, typing, writing and reading are done by rotating bones in code.
 - **Camera.** Third-person, behind and slightly above the head. A ray against the walls and the ceiling pulls it in so it never clips through them.
+- **Friends without a server.** While the app is open, each person listens in a small "inbox" room named after their friend ID. A friend request is dropped into the other person's inbox, but only after the owner announces themselves there. Accepting it moves both people into a private room whose name and password are a random key only the two of them know. Being in that room at the same time *is* the online status, and summons, answers and "knocks" are messages in it. A request or summon sent while the other person is offline is delivered when they next open the app, as long as yours is still open. Friends are stored in `localStorage`, and a backup code moves them to another device.
 
 ## Project structure
 
@@ -67,6 +69,7 @@ js/config.js      floor plan: rooms, walls, doors, furniture, seats
 js/map.js         collisions, pathfinding, rooms and seats lookup
 js/scene3d.js     Three.js scene: furniture, characters, camera, live screens
 js/net.js         Trystero room, shared state, invite links
+js/friends.js     friend IDs, requests, online status, summon
 js/media.js       microphone and camera
 js/timer.js       shared Pomodoro
 js/tasks.js       task lists
@@ -89,7 +92,7 @@ ES modules don't load from `file://`, so serve the folder:
 python -m http.server 8080
 ```
 
-Then open http://localhost:8080. To try two players on one machine, open the second tab with `?test` at the end of the URL so it gets its own identity.
+Then open http://localhost:8080. To try two players on one machine, open the second tab with `?test` at the end of the URL so it gets its own identity. Friend IDs live in `localStorage`, so to try the friends feature use two different browsers or a private window.
 
 ## Deploying
 
@@ -101,6 +104,8 @@ Any static host works. On GitHub Pages: Settings → Pages → Deploy from a bra
 - There is no TURN server, so a few strict networks (some university or office Wi-Fi) can't connect directly.
 - Shared state (timer, video, games) lives only in the open browsers and resets when everyone leaves. Your own tasks are saved on your device.
 - Anyone with the invite link can join, so share it only with people you want in.
+- Friend IDs are not secret and there are no accounts, so a request only shows the name the sender chose. Accept people you know.
+- Clearing the browser's site data removes your friend ID and list unless you saved a backup code.
 - In-app YouTube search needs a free YouTube Data API key in Settings. Without one, you paste video links.
 
 ## Credits

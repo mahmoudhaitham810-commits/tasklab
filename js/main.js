@@ -14,6 +14,7 @@ import { createTasks } from './tasks.js';
 import { createMusic } from './music.js';
 import { createGames } from './games.js';
 import { createChat } from './chat.js';
+import { createFriends } from './friends.js';
 import { $, $$, esc } from './ui.js';
 
 const TEST_MODE = new URLSearchParams(location.search).has('test');
@@ -50,6 +51,8 @@ const studyAct = seat => {
   return null;
 };
 const avatarOf = p => safeAvatar(p.avatar) || defaultAvatar(String(p.name || '?'), p.color);
+
+let friends = null;
 
 function setupLobby() {
   const nameIn = $('#name-input');
@@ -98,6 +101,18 @@ function setupLobby() {
     const r = recentRooms.list().find(x => x.roomId === b.dataset.id);
     if (r && ready()) enterRoom(r);
   };
+  // friends: a summon from a friend lands here
+  friends = createFriends({
+    getProfile: () => profile,
+    avatarOf,
+    onJoin: inv => {
+      const hash = new URL(makeInviteLink(inv)).hash;
+      if (currentRoom) { location.hash = hash; return; } // the hashchange listener switches apartments
+      $('#invite-input').value = location.origin + location.pathname + hash;
+      if (ready()) enterRoom(inv);
+    },
+  });
+
   $('#side-new').onclick = () => { $('#apt-name').focus(); $('#apt-name').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 
   // coming from the in-app apartment switcher (or a pasted link): go straight in, skip the lobby
@@ -166,6 +181,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   $('#app').hidden = false;
   $('#apt-title').textContent = name || 'الشقة';
   location.hash = new URL(makeInviteLink({ roomId, password, name })).hash;
+  friends?.setPlace({ roomId, password, name });
 
   const net = await connect({ roomId, password, testMode: TEST_MODE });
   currentRoom.leave = () => { media?.stopAll(); net.room.leave(); };
@@ -178,6 +194,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     if (!m) return;
     $('#apt-title').textContent = m.name;
     recentRooms.add({ roomId, password, name: m.name });
+    friends?.setPlace({ roomId, password, name: m.name });
   }, { replay: true });
   const ownerId = () => net.meta.get()?.owner?.id;
 
@@ -357,7 +374,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   scene.resize();
 
   setupSettings({
-    onSave: () => { publishProfile(); renderPeople(); scene.setQuality(settings.quality); },
+    onSave: () => { publishProfile(); renderPeople(); scene.setQuality(settings.quality); friends?.profileChanged(); },
     onLeave: () => { media.stopAll(); net.room.leave(); location.hash = ''; location.reload(); },
   });
 

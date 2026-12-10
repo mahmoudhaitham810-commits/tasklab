@@ -321,6 +321,50 @@ body.touch.side-open .joystick, body.touch.side-open .jump-btn { display: none; 
 ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: var(--card2); border-radius: 8px; }
 
 @media (max-width: 480px) {
-  #fs-btn { display: none; }
+  #fs-btn, .tb-logo { display: none; }
   .apt b { max-width: 84px; }
+  .hud-tl { padding: 8px 12px; }
+  .hud-tr { gap: 6px; }
+  .hud-tr .icon-btn { width: 38px; height: 38px; }
+  .pill { padding: 9px 12px; }
 }
+
+/* ---------- friends ---------- */
+[data-friends] { position: relative; }
+.friends-side { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.friends-side .on-count { color: var(--green); font-size: 12px; font-weight: 600; }
+.friends-side .badge { top: -6px; left: -6px; }
+#friends-btn .badge { top: -5px; left: -5px; }
+.friends-dlg { width: min(520px, 94vw); max-height: 88vh; }
+.my-id { display: flex; align-items: center; gap: 10px; background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 10px 14px; }
+.my-id span { color: var(--muted); font-size: 14px; }
+.my-id code { flex: 1; font-size: 22px; font-weight: 800; letter-spacing: 2px; color: var(--primary2); text-align: center; font-family: ui-monospace, Consolas, monospace; }
+.hint.bad { color: #ff8b7b; }
+.hint.good { color: #7fe0bb; }
+#add-friend-msg:empty { display: none; }
+#add-friend-input { font-family: ui-monospace, Consolas, monospace; letter-spacing: 1px; text-transform: uppercase; }
+.friends-lists { display: flex; flex-direction: column; gap: 4px; max-height: 42vh; overflow-y: auto; }
+.friends-lists h4 { margin: 8px 4px 2px; color: var(--muted); font-size: 13px; font-weight: 600; }
+.friends-lists .empty { color: var(--muted); font-size: 14px; text-align: center; padding: 16px 8px; line-height: 1.8; }
+.friend-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 14px; background: rgba(255,255,255,.03); }
+.friend-row.req { background: rgba(91,141,239,.12); border: 1px solid rgba(91,141,239,.35); }
+.friend-row img { width: 40px; height: 40px; border-radius: 11px; object-fit: cover; image-rendering: pixelated; background: #e8b48a; flex: none; }
+.friend-row .av { position: relative; flex: none; display: flex; }
+.friend-row .av i { position: absolute; bottom: -2px; left: -2px; width: 13px; height: 13px; border-radius: 50%; background: #5b6278; border: 2px solid var(--card); }
+.friend-row.online .av i { background: var(--green); box-shadow: 0 0 8px var(--green); }
+.friend-row .meta { display: grid; min-width: 0; flex: 1; }
+.friend-row .meta b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.friend-row .meta small, .friend-row .st { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.friend-row .st.on { color: var(--green); }
+.friend-row .st.wait { color: var(--yellow); }
+.friend-row .x { color: var(--muted); padding: 4px 8px; border-radius: 8px; font-size: 13px; white-space: nowrap; }
+.friend-row .x:hover, .friend-row .x.sure { color: var(--red); background: rgba(232,93,74,.12); }
+.dlg textarea.input { resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 12px; margin-top: 8px; }
+.friend-call { position: fixed; z-index: 60; inset: 22vh auto auto 50%; margin: 0; color: var(--text); transform: translateX(-50%); display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 20px; width: min(420px, 92vw); border-color: rgba(91,141,239,.5); animation: call-in .35s ease-out; }
+.friend-call img { width: 52px; height: 52px; border-radius: 14px; object-fit: cover; image-rendering: pixelated; background: #e8b48a; animation: ring 1.2s ease-in-out infinite; }
+.friend-call > div:first-of-type { flex: 1; line-height: 1.6; }
+.friend-call small { color: var(--muted); }
+.friend-call .row { width: 100%; }
+@keyframes call-in { from { opacity: 0; transform: translate(-50%, -14px); } }
+@keyframes ring { 0%, 100% { box-shadow: 0 0 0 0 rgba(91,141,239,.6); } 50% { box-shadow: 0 0 0 8px rgba(91,141,239,0); } }
+@media (max-width: 480px) { .friend-row .btn.small { padding: 6px 8px; font-size: 13px; } .my-id code { font-size: 18px; letter-spacing: 1px; } }
