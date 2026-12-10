@@ -4,7 +4,7 @@
 // ============================================================
 import { $, esc, uid } from './ui.js';
 import { taskStore } from './store.js';
-import { notify, play } from './notify.js';
+import { notify, play, toast } from './notify.js';
 
 export function createTasks(net, { roomId, nameOf, onCounts }) {
   const el = $('#panel-tasks');
@@ -23,7 +23,7 @@ export function createTasks(net, { roomId, nameOf, onCounts }) {
 
   function publish() {
     taskStore.set(roomId, mine);
-    net.tasks.set(mine.slice(0, 40));
+    net.tasks.set(mine.slice(0, 40)).catch(() => toast('التاسكات كتير قوي، امسح شوية خلصانين عشان صحابك يشوفوها', { icon: '⚠️', kind: 'red' }));
     render();
   }
 
@@ -58,7 +58,7 @@ export function createTasks(net, { roomId, nameOf, onCounts }) {
     const all = net.tasks.getAll();
     const others = Object.entries(all).filter(([id]) => id !== me);
     $('.others', el).innerHTML = others.map(([id, list]) => {
-      list = Array.isArray(list) ? list : [];
+      list = Array.isArray(list) ? list.filter(x => x && typeof x === 'object') : [];
       const dn = list.filter(x => x.done).length;
       return `<div class="friend"><div class="who"><b>${esc(nameOf(id))}</b><span>${dn}/${list.length}</span></div>${bar(dn, list.length)}
         ${list.map(x => `<div class="task ro ${x.done ? 'done' : ''}"><span class="chk">${x.done ? '✓' : ''}</span><span class="tt">${esc(x.t)}</span></div>`).join('')}</div>`;
@@ -70,6 +70,7 @@ export function createTasks(net, { roomId, nameOf, onCounts }) {
 
   // cheer: when someone finishes a task, everybody hears about it
   net.tasks.onChange((list, { userId, self }) => {
+    list = Array.isArray(list) ? list.filter(x => x && typeof x === 'object') : [];
     const done = new Set((list || []).filter(x => x.done).map(x => x.id));
     const prev = seenDone.get(userId);
     if (prev && !self) {

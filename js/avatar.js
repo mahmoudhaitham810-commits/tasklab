@@ -21,8 +21,14 @@ export function fileToAvatar(file, size = 64) {
   });
 }
 
-// no photo: draw a pixel-art face instead
+// no photo: draw a pixel-art face instead (cached: the main loop asks for it every frame)
+const defaults = new Map();
 export function defaultAvatar(name = '?', color = '#5b8def') {
+  const k = name + '|' + color;
+  if (!defaults.has(k)) { if (defaults.size > 200) defaults.clear(); defaults.set(k, drawDefault(color)); }
+  return defaults.get(k);
+}
+function drawDefault(color) {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 64;
   const c = cv.getContext('2d');

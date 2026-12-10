@@ -210,7 +210,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     return players.get(id);
   };
   const profileOf = id => net.profile.get(id) || {};
-  const nameOf = id => (id === me ? profile.name : profileOf(id).name) || 'حد';
+  const nameOf = id => String((id === me ? profile.name : profileOf(id).name) || 'حد').slice(0, 24);
 
   let localVideo = null, media = null, tasks = null;
   function publishProfile() {
@@ -228,7 +228,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
 
   // where everyone is, and which seat they are on
   net.pos.onChange((val, { userId, self }) => {
-    if (self || !val || !net.room.getUsers()[userId]) return;
+    if (self || !val || !net.room.getUsers()[userId] || !Number.isFinite(val.x) || !Number.isFinite(val.y)) return;
     const p = ensure(userId);
     const seat = val.s ? seatById(val.s) : null;
     p.seat = seat?.id || null; p.pose = seat?.pose || null; p.act = studyAct(seat);

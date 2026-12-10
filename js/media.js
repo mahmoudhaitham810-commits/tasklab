@@ -10,6 +10,8 @@ export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking }) {
   const remoteAudio = new Map(); // userId -> <audio>
   const analyzers = new Map();   // used to tell who is speaking
   let actx = null;
+  let busy = null; // a getUserMedia call that is still waiting for permission
+  const once = fn => async () => { if (busy) return busy; busy = fn(); try { return await busy; } finally { busy = null; } };
 
   const audioBox = document.createElement('div');
   audioBox.hidden = true; document.body.appendChild(audioBox);
@@ -68,7 +70,7 @@ export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking }) {
     get camOn() { return !!camStream; },
     get hasMic() { return !!micStream; },
 
-    async toggleMic() {
+    toggleMic: once(async () => {
       if (!micStream) {
         micStream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
@@ -81,9 +83,9 @@ export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking }) {
         micStream.getAudioTracks().forEach(t => (t.enabled = micOn));
       }
       return micOn;
-    },
+    }),
 
-    async toggleCam() {
+    toggleCam: once(async () => {
       if (camStream) {
         room.removeStream(camStream);
         camStream.getTracks().forEach(t => t.stop());
@@ -99,7 +101,7 @@ export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking }) {
       onLocalVideo(v);
       await room.addStream(camStream, { metadata: { kind: 'cam' } });
       return true;
-    },
+    }),
 
     // per-room volume: in "same room" mode you only hear people next to you
     updateVolumes(myRoom, roomOf) {

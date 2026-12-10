@@ -41,7 +41,12 @@ export function createGames(net, { myName, myRoom }) {
 
   // ---------- XO ----------
   const fresh = () => ({ b: '.........', x: null, o: null, turn: 'x' });
-  const xoGet = () => net.xo.get() || fresh();
+  const seatOk = p => (p && typeof p.id === 'string' ? { id: p.id, name: String(p.name ?? '').slice(0, 24) } : null);
+  const xoGet = () => {
+    const s = net.xo.get();
+    if (!s || typeof s.b !== 'string' || !/^[.xo]{9}$/.test(s.b)) return fresh();
+    return { b: s.b, x: seatOk(s.x), o: seatOk(s.o), turn: s.turn === 'o' ? 'o' : 'x' };
+  };
 
   el.addEventListener('click', e => {
     const seat = e.target.closest('[data-seat]')?.dataset.seat;
@@ -75,11 +80,11 @@ export function createGames(net, { myName, myRoom }) {
     let st;
     if (!s.x || !s.o) st = 'محتاجين لاعبين اتنين. دوس "اقعد هنا" 👆';
     else if (w?.mark === 'draw') st = 'تعادل 🤝';
-    else if (w) st = `🏆 ${esc(s[w.mark].name)} كسب!`;
+    else if (w) st = `🏆 ${esc(s[w.mark]?.name || '')} كسب!`;
     else st = s[s.turn].id === me ? 'دورك! 👇' : `دور ${esc(s[s.turn].name)}...`;
     $('.xo-status', el).innerHTML = st;
     const key = w ? s.b : null;
-    if (w && key !== lastWin && w.mark !== 'draw') { if (s[w.mark].id === me) { play('done'); toast('كسبت XO! 🏆', { icon: '🎉' }); } }
+    if (w && key !== lastWin && w.mark !== 'draw') { if (s[w.mark]?.id === me) { play('done'); toast('كسبت XO! 🏆', { icon: '🎉' }); } }
     lastWin = key;
   }
   net.xo.onChange(renderXO, { replay: true });
@@ -95,11 +100,12 @@ export function createGames(net, { myName, myRoom }) {
     round = s.round; phase = 'wait';
     clearTimeout(timer);
     pad.className = 'react-pad wait'; pad.textContent = 'استنى الأخضر... ✋';
+    const delay = Math.max(500, Math.min(8000, Number(s.delay) || 2000));
     timer = setTimeout(() => {
       if (phase !== 'wait') return;
       phase = 'go'; goAt = performance.now();
       pad.className = 'react-pad go'; pad.textContent = 'دوووس! ⚡';
-    }, s.delay);
+    }, delay);
     renderResults();
   }, { replay: false });
 

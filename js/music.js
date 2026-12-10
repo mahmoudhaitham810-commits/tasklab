@@ -10,10 +10,11 @@ import { settings } from './store.js';
 
 let ytReady = null;
 function loadYT() {
-  ytReady ??= new Promise(res => {
+  ytReady ??= new Promise((res, rej) => {
     window.onYouTubeIframeAPIReady = res;
     const s = document.createElement('script');
     s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = () => { ytReady = null; s.remove(); rej(new Error('YouTube did not load')); };
     document.head.appendChild(s);
   });
   return ytReady;
@@ -123,7 +124,10 @@ export function createMusic(net, { myName }) {
     net.music.set({ id, title, playing: true, pos: 0, at: Date.now(), by: myName() });
   }
 
-  const posOf = s => (s.playing ? s.pos + (Date.now() - s.at) / 1000 : s.pos);
+  const posOf = s => {
+    const pos = Number.isFinite(s.pos) ? Math.max(0, s.pos) : 0;
+    return s.playing && Number.isFinite(s.at) ? pos + Math.max(0, Date.now() - s.at) / 1000 : pos;
+  };
 
   // ----- sync: whenever the shared state changes, apply it to my player -----
   async function apply(s) {
@@ -162,7 +166,10 @@ export function createMusic(net, { myName }) {
   let queue = Promise.resolve();
   net.music.onChange(s => {
     if (s?.id && !/^[\w-]{11}$/.test(s.id)) return; // not a YouTube id, ignore it
-    queue = queue.then(() => apply(s)).catch(err => console.warn('music', err));
+    queue = queue.then(() => apply(s)).catch(err => {
+      console.warn('music', err);
+      $('.now-title', el).textContent = 'YouTube مش راضي يفتح. اتأكد من النت أو إن مفيش حاجة بتمنعه (زي Ad blocker).';
+    });
   }, { replay: true });
 
   return {

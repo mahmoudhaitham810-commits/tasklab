@@ -36,7 +36,7 @@ export function createChat(net, { nameOf, onBubble, onEmoji, isOpen }) {
     const inp = $('input', e.target), text = inp.value.trim().slice(0, 200);
     if (!text) return;
     inp.value = '';
-    net.chat.send({ text });
+    net.chat.send({ text }).catch(() => {});
     add(me, text); onBubble(me, text);
   });
 
@@ -46,7 +46,7 @@ export function createChat(net, { nameOf, onBubble, onEmoji, isOpen }) {
   });
 
   return {
-    sendEmoji(e) { net.chat.send({ emoji: e }); onEmoji(me, e); },
+    sendEmoji(e) { net.chat.send({ emoji: e }).catch(() => {}); onEmoji(me, e); },
     opened() { unread = 0; badge(); },
   };
 }

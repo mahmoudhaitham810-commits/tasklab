@@ -27,6 +27,7 @@ It runs entirely in the browser. There is no backend, no database and no account
 |---|---|
 | ![Studying at the desks](docs/screenshots/study.png) | ![Kitchen and dining table](docs/screenshots/kitchen.png) |
 | ![Whole house from above](docs/screenshots/overview.png) | ![Lobby with saved apartments](docs/screenshots/lobby.png) |
+| ![Friends list with online status](docs/screenshots/friends.png) | ![A friend summoning you to their apartment](docs/screenshots/summon.png) |
 
 ## Controls
 

@@ -14,7 +14,13 @@ export function createTimer(net, { myName, goTo }) {
   let lastKey = null;
   let state = null;
 
-  const get = () => net.timer.get() || { phase: 'idle', focus: DEFAULT_TIMER.focus, brk: DEFAULT_TIMER.brk, round: 1 };
+  const num = (v, lo, hi, def) => (Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : def);
+  const get = () => {
+    const s = net.timer.get() || {};
+    const phase = ['focus', 'break'].includes(s.phase) && (Number.isFinite(s.endsAt) || s.paused) ? s.phase : 'idle';
+    return { ...s, phase, focus: num(s.focus, 1, 180, DEFAULT_TIMER.focus), brk: num(s.brk, 1, 60, DEFAULT_TIMER.brk),
+      round: num(s.round, 1, 999, 1), left: num(s.left, 0, 180 * 60000, 0), by: typeof s.by === 'string' ? s.by.slice(0, 24) : '' };
+  };
   const left = s => (s.paused ? s.left : s.endsAt - Date.now());
 
   function set(patch) { net.timer.set(prev => ({ ...(prev || get()), auto: false, ...patch, by: myName() })); }
@@ -46,7 +52,7 @@ export function createTimer(net, { myName, goTo }) {
   el.addEventListener('click', e => { const a = e.target.closest('[data-a]')?.dataset.a; if (a) actions[a](); });
   el.addEventListener('change', e => {
     const k = e.target.dataset.k; if (!k) return;
-    const v = Math.max(1, Math.min(180, parseInt(e.target.value) || DEFAULT_TIMER[k]));
+    const v = Math.max(1, Math.min(k === 'brk' ? 60 : 180, parseInt(e.target.value) || DEFAULT_TIMER[k]));
     set({ [k]: v });
   });
 

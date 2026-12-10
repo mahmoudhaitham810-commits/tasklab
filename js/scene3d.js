@@ -415,6 +415,7 @@ class Character {
     const apply = () => {
       const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace;
       t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
+      this.photoTex?.dispose(); this.sideMat.map?.dispose();
       this.photoTex = t;
       if (!this.videoTex) { this.faceMat.map = t; this.faceMat.needsUpdate = true; }
       // hair colour from the top of the photo, skin from the middle, so the sides of the head match
@@ -431,6 +432,7 @@ class Character {
   setVideo(video, mirror) {
     if (this.video === video) return;
     this.video = video;
+    this.videoTex?.dispose();
     if (video) {
       const t = new THREE.VideoTexture(video); t.colorSpace = THREE.SRGBColorSpace;
       // crop a centred square out of the video
@@ -455,7 +457,7 @@ class Character {
     c.fillStyle = isMe ? 'rgba(91,141,239,0.95)' : 'rgba(18,20,32,0.82)';
     rr(c, 256 - w / 2, 14, w, 64, 32); c.fill();
     if (p.speaking) { c.strokeStyle = '#5cf2a0'; c.lineWidth = 6; rr(c, 256 - w / 2, 14, w, 64, 32); c.stroke(); }
-    c.fillStyle = '#fff'; c.fillText(label, 256, 60);
+    c.fillStyle = '#fff'; c.fillText(label, 256, 60, 456);
     this.tagTex.needsUpdate = true;
   }
 
@@ -530,7 +532,23 @@ class Character {
     });
   }
 
-  dispose(scene) { scene.remove(this.root); }
+  // free what this character owns. Geometry cloned from the shared human model and the
+  // cached furniture materials are used by others, so those stay.
+  dispose(scene) {
+    scene.remove(this.root);
+    this.mixer?.stopAllAction(); this.mixer?.uncacheRoot(this.model);
+    const shared = new Set(matCache.values());
+    const texs = new Set([this.photoTex, this.videoTex]);
+    this.root.traverse(o => {
+      if (o.geometry && !this.sharedGeo?.has(o.geometry)) o.geometry.dispose();
+      for (const m of [].concat(o.material || [])) {
+        if (shared.has(m)) continue;
+        if (m.map) texs.add(m.map);
+        m.dispose();
+      }
+    });
+    for (const t of texs) t?.dispose();
+  }
 }
 
 // ============================================================
@@ -557,10 +575,12 @@ class HumanCharacter extends Character {
     const base = humanBase;
     const model = cloneSkinned(base.scene);
     this.bones = {};
+    this.sharedGeo = new Set();
     this.surface = []; this.joints = [];
     model.traverse(o => {
       if (o.isBone) this.bones[o.name.replace(/^mixamorig:?/, '')] = o;
       if (o.isMesh) {
+        this.sharedGeo.add(o.geometry);
         o.castShadow = true; o.frustumCulled = false;
         o.material = o.material.clone();
         (o.name.includes('Joints') ? this.joints : this.surface).push(o.material);
@@ -604,6 +624,7 @@ class HumanCharacter extends Character {
     this.img = img;
     const apply = () => {
       const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
+      this.photoTex?.dispose();
       this.photoTex = t;
       if (!this.videoTex) { this.faceMat.map = t; this.faceMat.needsUpdate = true; }
     };
