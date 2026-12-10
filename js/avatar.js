@@ -1,8 +1,8 @@
 // ============================================================
-//  avatar.js — بنصغّر الصورة لمربع 64×64 عشان تتبعت بسرعة لكل الناس
+//  avatar.js: shrink the photo to 64x64 so it travels fast to everyone
 // ============================================================
 
-// بنقص أكبر مربع من نص الصورة ونصغره → JPEG صغير (حوالي 3-5 KB)
+// crop the biggest centred square and scale it down to a small JPEG (about 3-5 KB)
 export function fileToAvatar(file, size = 64) {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -21,7 +21,7 @@ export function fileToAvatar(file, size = 64) {
   });
 }
 
-// لو مفيش صورة: بنعمل وش بكسل آرت بحروف الاسم
+// no photo: draw a pixel-art face instead
 export function defaultAvatar(name = '?', color = '#5b8def') {
   const cv = document.createElement('canvas');
   cv.width = cv.height = 64;

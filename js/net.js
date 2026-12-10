@@ -1,51 +1,51 @@
 // ============================================================
-//  net.js — الاتصال بين الأصحاب من غير أي سيرفر
+//  net.js: connecting friends without a server of our own
 //
-//  الفكرة: بنستخدم مكتبة Trystero. هي بتستخدم سيرفرات Nostr عامة ومجانية
-//  بس عشان "تعرّف" المتصفحات على بعض (signaling). بعد كده كل الكلام والصوت
-//  والصورة بيروحوا مباشرة من متصفحك لمتصفح صاحبك (WebRTC peer-to-peer)
-//  ومتشفرين. يعني: صفر سيرفرات، صفر اشتراكات.
+//  Trystero uses free public Nostr relays only to introduce browsers to each
+//  other (signaling). After that, all data, voice and video go directly
+//  between browsers over WebRTC, encrypted. No servers to run or pay for.
+//
 // ============================================================
 import { joinRoom } from './vendor/trystero.js';
 import { APP_ID } from './config.js';
 
 export async function connect({ roomId, password, testMode }) {
-  // اختياري: ?relay=wss://... عشان تستخدم relay خاص بيكم بدل العامة
+  // optional: ?relay=wss://... to use your own relay instead of the public ones
   const relays = new URLSearchParams(location.search).getAll('relay');
   const room = joinRoom(
     {
       appId: APP_ID,
       ...(relays.length ? { relayConfig: { urls: relays, redundancy: relays.length } } : {}),
-      password,                                   // الباسورد بيشفّر التعارف، فمحدش من برة يقدر يدخل
-      ...(testMode ? { identity: 'none' } : {}),  // للتجربة على نفس الجهاز بتابتين
+      password,                                   // encrypts the signaling, so only people with the link can join
+      ...(testMode ? { identity: 'none' } : {}),  // separate identities per tab when testing on one machine
     },
     roomId
   );
 
-  // ---- state لكل شخص (كل واحد بيكتب في الخانة بتاعته بس)
-  const profile = room.makeUserState('profile', null, { maxBytes: 24000 }); // اسم، لون، صورة
-  const pos     = room.makeUserState('pos', null);                          // مكانه في الشقة
-  const tasks   = room.makeUserState('tasks', [], { maxBytes: 16000 });     // التاسكات بتاعته
-  const react   = room.makeUserState('react', null);                        // نتيجته في لعبة السرعة
+  // ---- per-user state (each person writes only their own slot)
+  const profile = room.makeUserState('profile', null, { maxBytes: 24000 }); // name, colour, photo
+  const pos     = room.makeUserState('pos', null);                          // position in the apartment
+  const tasks   = room.makeUserState('tasks', [], { maxBytes: 16000 });     // their task list
+  const react   = room.makeUserState('react', null);                        // reaction game result
 
-  // ---- state مشتركة للأوضة كلها
-  const meta  = room.makeState('meta', null);   // اسم الشقة وصاحبها
-  const timer = room.makeState('timer', null);  // البومودورو
-  const music = room.makeState('music', null);  // الأغنية الشغالة
-  const xo    = room.makeState('xo', null);     // لعبة XO
-  const reactGame = room.makeState('reactGame', null); // لعبة السرعة
+  // ---- shared state for the whole room
+  const meta  = room.makeState('meta', null);   // apartment name and owner
+  const timer = room.makeState('timer', null);  // pomodoro
+  const music = room.makeState('music', null);  // what is playing
+  const xo    = room.makeState('xo', null);     // tic-tac-toe
+  const reactGame = room.makeState('reactGame', null); // reaction game
 
-  // ---- رسايل لحظية (مش محتاجين نحفظها)
+  // ---- one-off messages, nothing to keep
   const chat = room.makeAction('chat');
 
   const self = await room.getSelf();
   return { room, self, profile, pos, tasks, react, meta, timer, music, xo, reactGame, chat };
 }
 
-// لينك الدعوة: فيه اسم الأوضة + الباسورد + اسم الشقة. اللي معاه اللينك يقدر يدخل.
+// invite link: room id + password + apartment name. Anyone with the link can join.
 export function makeInviteLink({ roomId, password, name }) {
   const u = new URL(location.href);
-  u.search = ''; // نشيل ?test وغيره
+  u.search = ''; // drop ?test and friends
   u.hash = `join=${encodeURIComponent(roomId)}.${encodeURIComponent(password)}&n=${encodeURIComponent(name || '')}`;
   return u.toString();
 }

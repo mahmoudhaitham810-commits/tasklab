@@ -1,5 +1,5 @@
 // ============================================================
-//  notify.js — الإشعارات: توست جوه الصفحة + صوت + إشعار المتصفح
+//  notify.js: in-page toasts, sounds and browser notifications
 // ============================================================
 import { settings } from './store.js';
 
@@ -10,7 +10,7 @@ function ctx() {
   return audioCtx;
 }
 
-// أصوات متولّدة بالكود (WebAudio) بدل ملفات صوت
+// sounds generated with WebAudio instead of audio files
 function tone(freq, start, dur, type = 'sine', vol = 0.18) {
   const c = ctx(), o = c.createOscillator(), g = c.createGain();
   o.type = type; o.frequency.value = freq;
@@ -26,7 +26,7 @@ export const sounds = {
   leave() { tone(520, 0, 0.15); tone(390, 0.12, 0.25); },
   pop()   { tone(900, 0, 0.08, 'triangle', 0.1); },
   done()  { [523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.09, 0.25, 'triangle', 0.14)); },
-  // جرس التايمر: بيرن 3 مرات عشان محدش يفوته
+  // timer alarm: rings three times so nobody misses it
   alarm() { for (let r = 0; r < 3; r++) [880, 1175, 880, 1175].forEach((f, i) => tone(f, r * 1.1 + i * 0.16, 0.22, 'square', 0.08)); },
 };
 
@@ -46,10 +46,10 @@ export function toast(text, { icon = '🔔', kind = '' } = {}) {
   setTimeout(() => el.remove(), 4700);
 }
 
-// إشعار نظام التشغيل — بيظهر حتى لو إنت على تاب تانية
+// OS notification, shows up even when you are on another tab
 export function systemNotify(title, body) {
   if (!settings.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
-  if (document.visibilityState === 'visible' && document.hasFocus()) return; // إنت شايف التوست أصلاً
+  if (document.visibilityState === 'visible' && document.hasFocus()) return; // you can already see the toast
   try { new Notification(title, { body, icon: 'assets/logo.png', tag: 'tasklab-' + title }); } catch {}
 }
 

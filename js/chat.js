@@ -1,5 +1,5 @@
 // ============================================================
-//  chat.js — شات صغير + إيموجي بتطير فوق راس الشخصية
+//  chat.js: small chat + emoji that float above your head
 // ============================================================
 import { $, esc } from './ui.js';
 import { play } from './notify.js';

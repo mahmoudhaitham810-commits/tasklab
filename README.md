@@ -1,134 +1,112 @@
-# 7EdTech Lab 🏠📚
+# 7EdTech Lab
 
-> من براند **7EdTech**. بيت أونلاين كبير نعيش ونذاكر فيه مع بعض.
+A virtual study house you can open in the browser and share with friends. Everyone walks around a 3D house as their own character (with their photo as the face), sits at a desk to study together, runs a shared Pomodoro timer, keeps a task list the others can see, and watches YouTube together on the living room TV during breaks.
 
-شقة مذاكرة أونلاين **3D** ليك ولصحابك. كل واحد شخصية بلوكات (ستايل ماينكرافت) وراسها صورته (أو الكاميرا بتاعته لايف)، وتقدروا تمشوا في الشقة، تقعدوا على المكاتب والكومبيوترات والكنبة، تناموا على السرير، تتكلموا بالمايك، تذاكروا بتايمر مشترك، تكتبوا تاسكاتكم، تتفرجوا على YouTube مع بعض، وتلعبوا في البريك.
+It runs entirely in the browser. There is no backend, no database and no accounts: the site is a folder of static files on GitHub Pages, and the browsers in a room talk to each other directly over WebRTC.
 
-## التحكم
+**Live:** https://mahmoudhaitham810-commits.github.io/tasklab/
 
-| إيه | إزاي |
+![Walking through the house](docs/screenshots/house.png)
+
+## Features
+
+- **A big 3D house** with a study room, living room, kitchen with a dining table, break room, two bedrooms and a bathroom. Walls, ceilings and lights in every room.
+- **Characters** with your photo (or live webcam) as the face. Walk, run and jump. Sit at desks, sofas and the dining table, or lie down on a bed.
+- **Study poses.** At a computer your character types; at a study desk they either write in a notebook or read a book.
+- **Shared Pomodoro.** Anyone can start it and it starts for everybody. Focus switches to break and back on its own, with an alarm.
+- **Task lists.** Everyone writes their own tasks and sees everyone else's progress. Finishing a task notifies the room.
+- **Voice and video.** Optional mic and camera. By default you only hear people in the same room.
+- **Watch party.** Play a YouTube video and it plays in sync for everyone. Sit on the sofa and it goes big.
+- **Break room games:** tic-tac-toe and a reaction-speed game.
+- **Chat**, emoji reactions and join notifications.
+- **Invite links.** Create an apartment, share the link, and friends can join at any time. Your apartments are listed in a sidebar so you can switch between them.
+- Works on phones with an on-screen joystick.
+
+| | |
 |---|---|
-| تمشي | `W A S D` (أو ↑ ↓) زي الألعاب: W لقدام ناحية ما الكاميرا باصة، أو دوس على الأرض |
-| تجري / تنط | `Shift` وانت ماشي / `Space` |
-| تلف الكاميرا | الأسهم ← →، أو اسحب بالماوس (أو بصباعك على الموبايل)، أو زراير ⟲ ⟳ |
-| تقرّب / تبعّد | عجلة الماوس أو زراير ＋ － |
-| تشوف الشقة كلها | `V` أو زرار 🗺️ |
-| تقعد / تنام / تفتح حاجة | `E` وانت جنبها، أو دوس عليها |
-| تقوم | زرار "قوم" أو `X` (وانت قاعد مش هتتحرك غير لما تقوم) |
-| مايك / كاميرا | `M` / `C` |
-| فول سكرين | `F` أو زرار ⛶ |
-| شات | `Enter` |
+| ![Studying at the desks](docs/screenshots/study.png) | ![Kitchen and dining table](docs/screenshots/kitchen.png) |
+| ![Whole house from above](docs/screenshots/overview.png) | ![Lobby with saved apartments](docs/screenshots/lobby.png) |
 
-**البيت:** أوضة مذاكرة (مكاتب + 3 كومبيوترات)، ليفنج (كنبة + تليفزيون YouTube)، مطبخ فيه جزيرة وترابيزة سفرة لـ 6، طرقة، أوضة بريك (أركيد + بينج بونج)، أوضتين نوم، وحمام. البيت له سقف وإضاءة في كل أوضة، والكاميرا ورا الشخصية من تحت زي الألعاب (ولو قرّبت من حيطة الكاميرا بتقرب لوحدها بدل ما تخترقها).
+## Controls
 
-**التكلفة: صفر.** مفيش سيرفر، مفيش داتابيز، مفيش حسابات.
+| Action | Keyboard / mouse | Phone |
+|---|---|---|
+| Move | `W A S D` or arrow keys (relative to the camera) | joystick |
+| Run / jump | `Shift` / `Space` | push the joystick to the edge / jump button |
+| Turn the camera | drag with the mouse, or `Q` / `R` | drag on the screen |
+| Zoom | mouse wheel | `+` / `-` buttons |
+| Sit, sleep, open things | `E` when next to it, or click it | tap it |
+| Stand up | `X` | Stand button |
+| Mic / camera / fullscreen | `M` / `C` / `F` | bottom bar |
+| Top-down view | `V` | map button |
+| Chat | `Enter` | bottom bar |
 
----
+## How it works
 
-## 1) تشغيله على جهازك (للتجربة)
+```
+ Browser A  <---- WebRTC (data, voice, video), encrypted ---->  Browser B
+     |                                                             |
+     +----------->  public Nostr relays (introductions only)  <---+
+```
 
-الملفات دي "ES modules"، فالمتصفح مش هيرضى يشغلها لو فتحت `index.html` بدبل كليك (`file://`).
-محتاج سيرفر صغير، وبايثون عندك فيه واحد جاهز:
+- **Signaling.** [Trystero](https://github.com/dmotz/trystero) uses free public Nostr relays so browsers can find each other. Those messages are encrypted with the room password from the invite link, and nothing else goes through the relays.
+- **Peer to peer.** Once connected, positions, profiles, tasks, the timer, chat, voice and video all go directly between browsers.
+- **State.** Each user owns a few slots that only they can write (profile, position, tasks). The room shares a few slots anyone can write (apartment name, timer, current video, games). Chat messages are fire-and-forget.
+- **Timer.** Instead of broadcasting the remaining time every second, the timer stores when it ends (`endsAt`) and each browser counts down locally. When it hits zero, every client writes the same next phase, so it does not matter who does it first.
+- **2D logic, 3D rendering.** Collisions, pathfinding (BFS on a 20 px grid) and seats work on a flat 2D floor plan in `map.js`. `scene3d.js` only draws it with Three.js, mapping (x, y) to (x, z) at 60 px per meter.
+- **Characters.** The realistic character is the rigged "Xbot" model from the Three.js examples. Idle, walk and run are blended with an `AnimationMixer`; sitting, lying, typing, writing and reading are done by rotating bones in code.
+- **Camera.** Third-person, behind and slightly above the head. A ray against the walls and the ceiling pulls it in so it never clips through them.
+
+## Project structure
+
+```
+index.html        markup: lobby, in-room HUD, panels, dialogs
+css/style.css     all styles (colours in :root)
+js/main.js        entry point: lobby, joining, input, seats, main loop
+js/config.js      floor plan: rooms, walls, doors, furniture, seats
+js/map.js         collisions, pathfinding, rooms and seats lookup
+js/scene3d.js     Three.js scene: furniture, characters, camera, live screens
+js/net.js         Trystero room, shared state, invite links
+js/media.js       microphone and camera
+js/timer.js       shared Pomodoro
+js/tasks.js       task lists
+js/music.js       YouTube watch party
+js/games.js       tic-tac-toe and reaction game
+js/chat.js        chat and emoji
+js/notify.js      toasts, sounds (generated with WebAudio), notifications
+js/store.js       localStorage
+js/vendor/        Trystero 0.27.0, Three.js r187, GLTFLoader
+assets/           character model and logo
+```
+
+No build step and no `npm install`. The libraries are bundled into `js/vendor/`.
+
+## Running it locally
+
+ES modules don't load from `file://`, so serve the folder:
 
 ```bash
-cd tasklab
 python -m http.server 8080
 ```
 
-وافتح: <http://localhost:8080>
+Then open http://localhost:8080. To try two players on one machine, open the second tab with `?test` at the end of the URL so it gets its own identity.
 
-**تجربة شخصين على نفس الجهاز:** افتح تاب عادية وتاب Incognito، أو زوّد `?test` في آخر اللينك (`http://localhost:8080/?test`) عشان كل تاب تاخد هوية مختلفة.
+## Deploying
 
-> ⚠️ `localhost` شغال عندك إنت بس. عشان صحابك يدخلوا لازم ترفعه أونلاين (الخطوة الجاية).
+Any static host works. On GitHub Pages: Settings → Pages → Deploy from a branch → `main` / root. HTTPS is required for the mic, camera and notifications, and Pages provides it.
 
-## 2) رفعه أونلاين مجاناً (GitHub Pages)
+## Limitations
 
-1. اعمل repo جديد **Public** على GitHub باسم `tasklab` (GitHub Pages المجاني محتاج الـ repo يكون Public).
-2. ارفع كل الملفات اللي جوه فولدر `tasklab` (من الزرار Add file → Upload files).
-3. روح Settings → Pages → Source: `Deploy from a branch` → Branch: `main` / `(root)` → Save.
-4. بعد دقيقة هيبقى عندك لينك زي: `https://USERNAME.github.io/tasklab/`
+- Every peer connects to every other peer, so it is comfortable up to about 8 people per apartment.
+- There is no TURN server, so a few strict networks (some university or office Wi-Fi) can't connect directly.
+- Shared state (timer, video, games) lives only in the open browsers and resets when everyone leaves. Your own tasks are saved on your device.
+- Anyone with the invite link can join, so share it only with people you want in.
+- In-app YouTube search needs a free YouTube Data API key in Settings. Without one, you paste video links.
 
-لازم يكون HTTPS عشان المتصفح يسمح بالمايك والكاميرا والإشعارات، وGitHub Pages بيديك HTTPS لوحده.
+## Credits
 
----
+- [Three.js](https://threejs.org) (MIT) for rendering.
+- [Trystero](https://github.com/dmotz/trystero) (MIT) for peer-to-peer networking.
+- The character model is the "Xbot" from the Three.js examples, originally from Adobe Mixamo. Check Mixamo's terms before any commercial use.
 
-## 3) إزاي شغال من غير سيرفر؟ (الجزء المهم تفهمه)
-
-```
- جهازك  ◄──── WebRTC (صوت، صورة، داتا) مباشر ومتشفّر ────►  جهاز صاحبك
-    │                                                          │
-    └──────────►  Nostr relays عامة ومجانية  ◄─────────────────┘
-                 (بس عشان "يعرّفوا" الجهازين على بعض أول مرة)
-```
-
-- **WebRTC**: تقنية جوه المتصفح بتخلي جهازين يكلموا بعض مباشرة. هي نفسها اللي Google Meet بيستخدمها.
-- المشكلة الوحيدة إن الجهازين محتاجين حد "يعرّفهم" على بعض الأول (اسمها *signaling*). مكتبة **Trystero** بتعمل ده عن طريق سيرفرات Nostr عامة ومجانية، وبتشفّر الرسايل دي بالباسورد اللي في لينك الدعوة.
-- بعد ما يتعرفوا، كل حاجة (مكانك، تاسكاتك، صوتك، كاميرتك) بتروح من متصفحك لمتصفح صاحبك على طول.
-
-### الداتا بتتقسم لـ 3 أنواع (افتح `js/net.js`)
-
-| النوع | مثال | مين يكتب فيه |
-|---|---|---|
-| `makeUserState` | اسمك، صورتك، مكانك، تاسكاتك | إنت بس (متوقّع رقمياً، محدش يقدر يزوّره) |
-| `makeState` | التايمر، الأغنية، لعبة XO | أي حد في الشقة، وآخر تعديل هو اللي بيكسب |
-| `makeAction` | رسايل الشات والإيموجي | رسايل لحظية مش بتتحفظ |
-
-ده نفس التفكير اللي هتحتاجه في الداتا أناليسيس: قبل ما تكتب كود، اسأل "الداتا دي ملك مين؟ ومين يغيرها؟ ومحتاج أحفظها ولا لأ؟"
-
-## 4) خريطة الملفات
-
-```
-index.html        الهيكل: اللوبي + الشقة + الإعدادات
-css/style.css     الديزاين كله (الألوان في :root فوق)
-js/config.js      شكل الشقة: الأوض، الحيطان، الأثاث، والكراسي ← عدّل هنا عشان تغير الشقة
-js/map.js         منطق الخريطة 2D: التصادم + إيجاد الطريق (BFS) + الكراسي
-js/scene3d.js     الرسم الـ 3D بـ Three.js: الأثاث، الشخصيات، الكاميرا، والشاشات الحية
-js/main.js        بيربط كل حاجة ببعض: الدخول، الحركة، اللوب الرئيسي
-js/net.js         الاتصال (Trystero) ولينك الدعوة
-js/media.js       المايك والكاميرا
-js/timer.js       البومودورو المشترك
-js/tasks.js       التاسكات
-js/music.js       الشاشة: مزيكا وفيديو YouTube مشترك + شباك الفيديو والفول سكرين
-js/games.js       XO + لعبة مين أسرع
-js/chat.js        الشات والإيموجي
-js/notify.js      الإشعارات والأصوات (متولّدة بالكود، مفيش ملفات صوت)
-js/store.js       الحفظ على جهازك (localStorage)
-js/vendor/        Trystero 0.27.0 و Three.js r187 + GLTFLoader (متجمّعين، مفيش npm ولا build)
-assets/human.glb  موديل الإنسان وحركاته (idle / walk)
-```
-
-### ليه الـ 3D مكتوب كده؟
-
-المنطق كله (مكانك، التصادم، الطريق) لسه **2D** في `map.js`، والـ 3D في `scene3d.js` بيرسم بس.
-يعني الشقة عبارة عن خريطة مسطحة، والـ 3D "بيرفعها" لفوق: x بتفضل x، و y بتبقى z (كل 60 بكسل = متر).
-ده بيخلي الحسابات سهلة جداً، وده نفس التكنيك اللي ألعاب كتير بتستخدمه.
-
-الحيطان اللي بينك وبين الكاميرا بتقصر لوحدها (زي The Sims) عشان تشوف شخصيتك دايماً.
-
-### الشخصية الواقعية
-
-كل واحد يختار من الإعدادات ⚙️: **🧍 إنسان واقعي** (الافتراضي) أو **🟫 ماينكرافت**.
-الإنسان الواقعي موديل مانيكان متحرك (هيكل عضمي + حركات مشي ووقفة) ووشه صورتك أو الكاميرا.
-المشي والوقفة حركات جاهزة بيشغّلها `AnimationMixer`، أما القعدة والنوم فإحنا بنلف عضمة الفخد والركبة بالكود.
-الموديل هو `Xbot` من أمثلة Three.js الرسمية (أصله من Adobe Mixamo). لو هتنشر المشروع تجارياً، راجع شروط Mixamo أو بدّله بموديل CC0.
-
-## 5) حاجات تعرفها (الافتراضات اللي مشيت عليها)
-
-- **"الشقة مفتوحة على طول"**: أي حد معاه لينك الدعوة يدخل في أي وقت. التاسكات بتاعتك بتتحفظ على جهازك وبترجع لما تدخل تاني. بس التايمر والأغنية بيتصفروا لو **كل** الناس خرجت (لأن مفيش سيرفر يفتكرهم).
-- **الإشعارات**: بتوصل لما يكون التطبيق مفتوح (حتى لو على تاب تانية). إشعار والموقع **مقفول خالص** محتاج سيرفر Push، وده ممكن نزوده بعدين بـ Firebase المجاني.
-- **صاحب الشقة**: اللي عمل الشقة بيظهر جنبه 👑. إدارة الصلاحيات (طرد حد مثلاً) لسه مش موجودة، والحماية حالياً هي إن اللينك سري.
-- **الصوت**: افتراضياً بتسمع اللي معاك في نفس الأوضة بس (عشان اللي بيذاكر ميتزعجش من اللي في الليفينج). تقدر تغيرها من الإعدادات ⚙️.
-- **التايمر**: لما المذاكرة تخلص البريك بيبدأ لوحده، ولما البريك يخلص بيرن وبيبدأ جولة مذاكرة جديدة.
-- **المزيكا**: من غير مفتاح API، البحث بيفتح YouTube في تاب وانت تلصق اللينك. لو عايز البحث جوه التطبيق اعمل مفتاح YouTube Data API مجاني وحطه في الإعدادات.
-- **شبكات صعبة**: في نسبة قليلة من الشبكات (بعض شبكات الموبايل أو واي فاي الجامعة) الاتصال المباشر بيفشل. الحل محتاج سيرفر TURN، وفيه خيارات مجانية نقدر نضيفها لو حصلت المشكلة.
-- **الموبايل شغال**، بس التجربة الأحسن على اللابتوب.
-- **اللابتوب الضعيف**: لو الحركة تقيلة، غيّر "جودة الجرافيك" لـ "خفيفة" من الإعدادات ⚙️ (بتشيل الضل وبتقلل الدقة).
-
-## 6) أفكار للتطوير بعدين
-
-- طرد حد / صلاحيات للصاحب (Trystero فيها `roles()` جاهزة)
-- حفظ دايم للتايمر وإحصائيات المذاكرة (Firebase/Supabase مجاني)
-- **Dashboard إحصائيات**: كام ساعة كل واحد ذاكر في الأسبوع (مشروع داتا أناليسيس حلو للبورتفوليو 👀)
-- مشاركة الشاشة (`getDisplayMedia`)
-- ألعاب زيادة، أوض زيادة، تخصيص لبس الشخصية
-- مشاركة الشاشة على شاشة الكومبيوتر الـ 3D
+Built by Mahmoud Haitham as part of [7EdTech](https://miss-marwa.pages.dev/).

@@ -1,5 +1,5 @@
 // ============================================================
-//  main.js — نقطة البداية: اللوبي، الدخول للشقة، وربط كل الأجزاء ببعض
+//  main.js: entry point. Lobby, joining an apartment, and wiring the modules together
 // ============================================================
 import { ROOMS, FURNITURE, SPAWN, SHIRT_COLORS, HOTSPOT_LABELS, ROOM_STATUS } from './config.js';
 import { moveWithCollision, roomAt, nearestInteractive, freeSeatOf, seatById, findPath } from './map.js';
@@ -19,7 +19,7 @@ import { $, $$, esc } from './ui.js';
 const TEST_MODE = new URLSearchParams(location.search).has('test');
 settings.quality ??= 'high';
 
-// مكان مريح نروحله في كل أوضة لما تختارها من قايمة "روح لـ"
+// a sensible spot in each room for the "Go to" menu
 const ROOM_SPOTS = { study: [450, 600], living: [1300, 600], kitchen: [2050, 640], hall: [1200, 810], break: [400, 1100], bed: [1150, 1050], bath: [1700, 1050], bed2: [2150, 1050] };
 const PANEL_TITLES = { tasks: '✅ التاسكات', timer: '⏱ تايمر المذاكرة', music: '📺 الشاشة والمزيكا', games: '🎮 الألعاب', chat: '💬 الشات' };
 const HOTSPOT_PANEL = { tasks: 'tasks', timer: 'timer', screen: 'music', games: 'games' };
@@ -28,7 +28,7 @@ const SIT_TEXT = { desk: 'قاعد على المكتب 📚', pcdesk: 'قاعد 
   diningtable: 'قاعد على السفرة 🍽️', island: 'قاعد على البار ☕' };
 
 // ============================================================
-//  1) اللوبي
+//  1) Lobby
 // ============================================================
 let profile = profileStore.get() || { name: '', color: SHIRT_COLORS[(Math.random() * SHIRT_COLORS.length) | 0], avatar: null };
 
@@ -41,6 +41,14 @@ function colorRow(container, onPick, selected) {
   };
 }
 const safeAvatar = a => (typeof a === 'string' && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(a) ? a : null);
+// What someone does at a seat: type at a PC; at a study desk the left chair
+// writes in a notebook and the right chair reads a book.
+const studyAct = seat => {
+  const type = seat?.furniture.type;
+  if (type === 'pcdesk') return 'type';
+  if (type === 'desk') return seat.id.endsWith('-0') ? 'write' : 'read';
+  return null;
+};
 const avatarOf = p => safeAvatar(p.avatar) || defaultAvatar(String(p.name || '?'), p.color);
 
 function setupLobby() {
@@ -81,7 +89,7 @@ function setupLobby() {
     enterRoom(r);
   };
 
-  // شريط "شققك" على الجنب: كل الشقق اللي دخلتها قبل كده (محفوظة على جهازك)
+  // the "your apartments" sidebar: every apartment opened on this device
   const draw = () => renderRecent($('#recent'), { activeId: inv?.roomId, activeText: 'من لينك الدعوة' });
   draw();
   $('#recent').onclick = e => {
@@ -92,16 +100,35 @@ function setupLobby() {
   };
   $('#side-new').onclick = () => { $('#apt-name').focus(); $('#apt-name').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 
-  // لو جاي من "بدّل الشقة" جوه التطبيق، ندخل على طول من غير ما نوقفك في اللوبي
+  // coming from the in-app apartment switcher (or a pasted link): go straight in, skip the lobby
   const auto = sessionStorage.getItem('autojoin');
   if (auto) {
     sessionStorage.removeItem('autojoin');
-    const r = recentRooms.list().find(x => x.roomId === auto);
+    const r = recentRooms.list().find(x => x.roomId === auto) || (inv?.roomId === auto ? inv : null);
     if (r && profile.name) enterRoom(r);
   }
 }
 
-// "من ساعة"، "امبارح"... أسهل في القراية من التاريخ
+// Pasting a different invite link into the address bar only changes the #hash,
+// and the browser does not reload the page for that. Without this listener the
+// app would stay in the old apartment.
+let currentRoom = null;
+addEventListener('hashchange', () => {
+  const inv = parseInvite(location.hash);
+  if (!inv || inv.roomId === currentRoom?.roomId) return;
+  if (currentRoom) {
+    currentRoom.leave();
+    sessionStorage.setItem('autojoin', inv.roomId);
+    location.reload();
+    return;
+  }
+  // still in the lobby: point the join box at the new link
+  $('#invite-input').value = location.href;
+  $('#join-btn').textContent = `ادخل ${inv.name ? '«' + inv.name + '»' : 'الشقة'}`;
+  $('#join-btn').classList.add('primary');
+});
+
+// "5 minutes ago", "yesterday"... easier to scan than a date
 function ago(t) {
   const m = Math.round((Date.now() - t) / 60000);
   if (m < 1) return 'دلوقتي';
@@ -115,7 +142,7 @@ function ago(t) {
 }
 const roomColor = id => SHIRT_COLORS[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % SHIRT_COLORS.length];
 
-// بنرسم قايمة الشقق (بتتستخدم في اللوبي وفي قايمة التبديل جوه الشقة)
+// apartment list, used by the lobby sidebar and the in-room switcher
 function renderRecent(el, { activeId, activeText = '', canDeleteActive = true } = {}) {
   const list = recentRooms.list();
   el.innerHTML = list.length ? list.map(r => {
@@ -129,19 +156,21 @@ function renderRecent(el, { activeId, activeText = '', canDeleteActive = true } 
 }
 
 // ============================================================
-//  2) جوه الشقة
+//  2) Inside an apartment
 // ============================================================
 async function enterRoom({ roomId, password, name, isNew }) {
-  // بنحفظ الشقة في "شققك" قبل أي حاجة، عشان حتى لو النت قطع تفضل موجودة
+  // save it to the list first, so it is there even if the connection fails
   recentRooms.add({ roomId, password, name });
+  currentRoom = { roomId, leave: () => {} };
   $('#lobby').hidden = true;
   $('#app').hidden = false;
   $('#apt-title').textContent = name || 'الشقة';
   location.hash = new URL(makeInviteLink({ roomId, password, name })).hash;
 
   const net = await connect({ roomId, password, testMode: TEST_MODE });
+  currentRoom.leave = () => { media?.stopAll(); net.room.leave(); };
   const me = net.self.userId;
-  window.__tasklab = net; // عشان لو حبيت تجرب حاجات من الـ Console
+  window.__tasklab = net; // handy for poking around from the console
   const joinedAt = Date.now();
 
   if (isNew) net.meta.set({ name, owner: { id: me, name: profile.name }, created: Date.now() });
@@ -152,7 +181,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   }, { replay: true });
   const ownerId = () => net.meta.get()?.owner?.id;
 
-  // ---- الشخصيات
+  // ---- players
   const players = new Map();
   const remoteVideos = new Map(), speaking = new Map();
   let taskCounts = {};
@@ -180,17 +209,17 @@ async function enterRoom({ roomId, password, name, isNew }) {
     tasks?.render();
   }, { replay: true });
 
-  // مكان كل واحد + هو قاعد فين
+  // where everyone is, and which seat they are on
   net.pos.onChange((val, { userId, self }) => {
     if (self || !val || !net.room.getUsers()[userId]) return;
     const p = ensure(userId);
     const seat = val.s ? seatById(val.s) : null;
-    p.seat = seat?.id || null; p.pose = seat?.pose || null; p.typing = seat && ['desk', 'pcdesk'].includes(seat.furniture.type);
+    p.seat = seat?.id || null; p.pose = seat?.pose || null; p.act = studyAct(seat);
     p.tx = seat ? seat.x : val.x; p.ty = seat ? seat.y : val.y; p.angle = val.a ?? 0;
     p.running = !!val.r;
     if (val.j !== p.jumpN) { if (!p.fresh && val.j) p.jump = 0.001; p.jumpN = val.j; }
     if (p.fresh || seat) { p.x = p.tx; p.y = p.ty; p.fresh = false; }
-    // اتنين قعدوا على نفس الكرسي في نفس اللحظة؟ صاحب الـ ID الأصغر بيكسب، والتاني يقوم
+    // two people took the same seat at the same moment: the lower user id keeps it
     if (seat && seat.id === mine.seat && userId < me) { stand(); toast('حد قعد هنا قبلك بثانية 😅', { icon: '🪑' }); }
   }, { replay: true });
 
@@ -237,7 +266,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   }
   renderPeople();
 
-  // ---- المايك والكاميرا
+  // ---- mic and camera
   media = createMedia(net, {
     onRemoteVideo: (id, v) => (v ? remoteVideos.set(id, v) : remoteVideos.delete(id)),
     onLocalVideo: v => { localVideo = v; },
@@ -253,7 +282,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     catch { toast('مش قادر أوصل للكاميرا. اسمح للمتصفح يستخدمها 📷', { icon: '⚠️', kind: 'red' }); }
   };
 
-  // ---- اللوحات
+  // ---- panels
   const chairs = FURNITURE.filter(f => f.type === 'desk' || f.type === 'pcdesk').flatMap(f => f.seats);
   const goTo = roomId => {
     if (mine.seat) stand();
@@ -277,7 +306,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   });
   publishProfile();
 
-  // ---- اللوحة الجانبية
+  // ---- side panel
   let currentPanel = null;
   function openPanel(name, toggle = false) {
     if (!name || (toggle && name === currentPanel)) { closePanel(); return; }
@@ -297,7 +326,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   $('#timer-pill').onclick = () => openPanel('timer');
   if (!matchMedia('(max-width: 860px)').matches) openPanel('tasks');
 
-  // ---- البوب أبس: الإيموجي و"روح لـ"
+  // ---- popups: emoji and "Go to"
   const togglePop = id => { const el = $(id), was = el.hidden; $$('.pop').forEach(p => (p.hidden = true)); el.hidden = !was; };
   $('#emoji-btn').onclick = () => togglePop('#emoji-pop');
   $('#emoji-pop').onclick = e => { const em = e.target.dataset.emoji; if (em) { chat.sendEmoji(em); $('#emoji-pop').hidden = true; } };
@@ -305,7 +334,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   $('#goto-btn').onclick = () => togglePop('#goto-menu');
   $('#goto-menu').onclick = e => { const r = e.target.dataset.room; if (r) { goTo(r); $('#goto-menu').hidden = true; } };
 
-  // ---- دعوة الصحاب + فول سكرين
+  // ---- invite + fullscreen
   $('#invite-btn').onclick = () => {
     $('#invite-link').value = makeInviteLink({ roomId, password, name: net.meta.get()?.name || name });
     $('#invite-dlg').showModal();
@@ -320,7 +349,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   $('#fs-btn').onclick = toggleFullscreen;
 
   // ============================================================
-  //  3) المشهد الـ 3D والحركة
+  //  3) 3D scene and movement
   // ============================================================
   const canvas = $('#canvas');
   const scene = createScene(canvas, { quality: settings.quality });
@@ -332,7 +361,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     onLeave: () => { media.stopAll(); net.room.leave(); location.hash = ''; location.reload(); },
   });
 
-  // ---- تبديل الشقة من فوق (زي Recent chats)
+  // ---- apartment switcher in the top bar
   const aptMenu = $('#apt-menu');
   const drawAptMenu = () => {
     aptMenu.innerHTML = '<h4>شققك</h4><div class="recent"></div><button type="button" class="btn wide" data-lobby="1">＋ شقة جديدة / الصفحة الرئيسية</button>';
@@ -353,7 +382,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   };
   addEventListener('click', e => { if (!aptMenu.hidden && !e.target.closest('#apt-menu')) aptMenu.hidden = true; });
 
-  // ---- القعدة والقيام
+  // ---- sitting and standing
   let pendingPanel = null, pendingSeat = null;
   function walkTo(x, y, panel = null) {
     if (mine.seat) { nudgeStand(); return; }
@@ -373,7 +402,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     const seat = pendingSeat; pendingSeat = null; mine.path = null;
     if (!seat || takenByOthers().has(seat.id)) { toast('حد سبقك وقعد هنا 😅', { icon: '🪑' }); return; }
     Object.assign(mine, { x: seat.x, y: seat.y, angle: faceAngle(seat.face), pose: seat.pose, seat: seat.id, moving: false });
-    mine.typing = ['desk', 'pcdesk'].includes(seat.furniture.type);
+    mine.act = studyAct(seat);
     sendPos(true);
     if (seat.pose === 'sit') scene.behind(mine.angle);
     $('#seat-text').textContent = SIT_TEXT[seat.furniture.type] || 'قاعد 🪑';
@@ -386,7 +415,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   }
   function stand() {
     const seat = seatById(mine.seat); if (!seat) return;
-    Object.assign(mine, { x: seat.exit.x, y: seat.exit.y, pose: null, seat: null, typing: false });
+    Object.assign(mine, { x: seat.exit.x, y: seat.exit.y, pose: null, seat: null, act: null });
     if (seat.furniture.type === 'sofa' || seat.furniture.type === 'armchair') music.theater(false);
     $('#seat-bar').hidden = true;
     sendPos(true); renderPeople();
@@ -396,7 +425,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     bar.animate([{ transform: 'translateX(-50%)' }, { transform: 'translateX(calc(-50% - 8px))' }, { transform: 'translateX(calc(-50% + 8px))' }, { transform: 'translateX(-50%)' }], { duration: 300 });
   }
   $('#stand-btn').onclick = stand;
-  window.__tasklabDebug = { sitAt, stand, seatById, goTo }; // للتجربة من الـ Console
+  window.__tasklabDebug = { sitAt, stand, seatById, goTo }; // for testing from the console
 
   function interact(f) {
     if (!f) return;
@@ -406,7 +435,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     else walkTo(f.x + f.w / 2, f.y + f.h / 2, panel);
   }
 
-  // ---- الماوس: دوسة = امشي/اقعد، سحب = لف الكاميرا، عجلة = زووم
+  // ---- mouse: click = walk/sit, drag = rotate camera, wheel = zoom
   let drag = null;
   canvas.addEventListener('contextmenu', e => e.preventDefault());
   canvas.addEventListener('pointerdown', e => {
@@ -438,27 +467,27 @@ async function enterRoom({ roomId, password, name, isNew }) {
     if (c === 'overview') e.target.classList.toggle('on', scene.toggleOverview());
   };
 
-  // ---- الكيبورد
+  // ---- keyboard
   const keys = new Set();
   const typing = () => ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName) || $('dialog[open]');
   const MOVE_KEYS = ['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd'];
-  // بنقرا مكان الزرار على الكيبورد (KeyW) مش الحرف المكتوب، فلو الكيبورد عربي (ص ش س ي) برضه يشتغل
+  // read the physical key (KeyW), not the typed letter, so WASD still works on an Arabic layout
   const keyOf = e => {
     if (/^Key[A-Z]$/.test(e.code)) return e.code.slice(3).toLowerCase();
     if (e.code === 'Space') return ' ';
     if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') return 'shift';
     return e.key.toLowerCase();
   };
-  // Shift = جري، Space = نط. الكاميرا بتلف بالماوس أو بـ Q / R
+  // Shift runs, Space jumps. Camera turns with the mouse or Q / R
   addEventListener('keydown', e => {
     if (typing()) { if (e.key === 'Escape') document.activeElement.blur(); return; }
-    if (e.ctrlKey || e.metaKey || e.altKey) return; // Ctrl+C / Ctrl+R ... دي بتاعة المتصفح مش بتاعتنا
+    if (e.ctrlKey || e.metaKey || e.altKey) return; // leave browser shortcuts (Ctrl+C, Ctrl+R...) alone
     const k = keyOf(e);
-    // لو فيه زرار متعلّم عليه (focus) المسافة/الأسهم هتدوسه تاني بالغلط، فنشيل الفوكس
+    // a focused button would get "clicked" again by Space or the arrows, so drop the focus
     if ((MOVE_KEYS.includes(k) || k === ' ') && document.activeElement?.tagName === 'BUTTON') document.activeElement.blur();
     if (MOVE_KEYS.includes(k)) {
       e.preventDefault();
-      if (mine.seat) { if (!e.repeat) nudgeStand(); return; } // وانت قاعد مش هتتحرك غير لما تدوس "قوم"
+      if (mine.seat) { if (!e.repeat) nudgeStand(); return; } // seated players stay put until they press Stand
       keys.add(k); mine.path = null; pendingSeat = null;
     }
     if (k === 'q' || k === 'r') keys.add(k);
@@ -467,7 +496,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
       e.preventDefault();
       if (!mine.seat && !(mine.jump > 0)) { mine.jump = 0.001; mine.jumpN = (mine.jumpN || 0) + 1; }
     }
-    if (e.repeat) return; // لو ضاغط على M مثلاً، المايك ميفضلش يفتح ويقفل
+    if (e.repeat) return; // holding M should not keep flipping the mic
     if (k === 'e' && hint) interact(hint);
     if (k === 'x' && mine.seat) stand();
     if (k === 'm') $('#mic-btn').click();
@@ -481,7 +510,43 @@ async function enterRoom({ roomId, password, name, isNew }) {
   addEventListener('blur', () => keys.clear());
   $('#hotspot-hint').onclick = () => hint && interact(hint);
 
-  // ---- بنبعت مكاني (10 مرات في الثانية بالكتير)
+  // ---- touch joystick (phones and tablets)
+  // The knob position becomes a direction vector; pushing it to the edge runs.
+  const joy = { x: 0, y: 0, id: null };
+  if (matchMedia('(pointer: coarse)').matches || new URLSearchParams(location.search).has('touch')) {
+    document.body.classList.add('touch');
+    const pad = $('#joystick'), knob = $('.joy-knob', pad), R = 50;
+    pad.hidden = false; $('#jump-btn').hidden = false;
+    const moveKnob = e => {
+      const r = pad.getBoundingClientRect();
+      let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy);
+      if (d > R) { dx *= R / d; dy *= R / d; }
+      joy.x = dx / R; joy.y = dy / R;
+      knob.style.transform = `translate(${dx}px, ${dy}px)`;
+      pad.classList.toggle('run', Math.hypot(joy.x, joy.y) > 0.95);
+    };
+    const release = () => {
+      joy.id = null; joy.x = joy.y = 0;
+      knob.style.transform = ''; pad.classList.remove('active', 'run');
+    };
+    pad.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      if (mine.seat) { nudgeStand(); return; }
+      joy.id = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch {} pad.classList.add('active');
+      mine.path = null; pendingSeat = null;
+      moveKnob(e);
+    });
+    pad.addEventListener('pointermove', e => { if (e.pointerId === joy.id) moveKnob(e); });
+    pad.addEventListener('pointerup', release);
+    pad.addEventListener('pointercancel', release);
+    $('#jump-btn').addEventListener('pointerdown', e => {
+      e.preventDefault();
+      if (!mine.seat && !(mine.jump > 0)) { mine.jump = 0.001; mine.jumpN = (mine.jumpN || 0) + 1; }
+    });
+  }
+
+  // ---- broadcast my position (at most 10 times a second)
   let lastSent = 0, lastSentKey = '';
   function sendPos(force) {
     const key = `${Math.round(mine.x)},${Math.round(mine.y)},${mine.seat},${mine.angle.toFixed(1)},${mine.running},${mine.jumpN}`;
@@ -496,10 +561,10 @@ async function enterRoom({ roomId, password, name, isNew }) {
 
   function frame(t) {
     const dt = Math.min(0.1, (t - last) / 1000); last = t;
-    // --- الأسهم يمين/شمال بتلف الكاميرا (والشخصية بتلف معاها لما تمشي)
+    // --- Q/R turn the camera
     if (keys.has('q')) scene.rotate(-dt * 2.2);
     if (keys.has('r')) scene.rotate(dt * 2.2);
-    // --- حركتي (الاتجاهات بالنسبة للكاميرا: W = لقدام ناحية ما الكاميرا باصة)
+    // --- my movement, relative to the camera: W = the way the camera is facing
     let dx = 0, dy = 0, manual = false;
     if (!mine.seat) {
       let f = 0, r = 0;
@@ -507,6 +572,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
       if (keys.has('arrowdown') || keys.has('s')) f -= 1;
       if (keys.has('d') || keys.has('arrowright')) r += 1;
       if (keys.has('a') || keys.has('arrowleft')) r -= 1;
+      if (joy.id !== null && Math.hypot(joy.x, joy.y) > 0.15) { f = -joy.y; r = joy.x; }
       if (f || r) {
         manual = true;
         const yaw = scene.yaw;
@@ -515,7 +581,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
       } else if (mine.path?.length) {
         const target = mine.path[0];
         const ddx = target.x - mine.x, ddy = target.y - mine.y, d = Math.hypot(ddx, ddy);
-        // لو الخطوة دي أكبر من المسافة الباقية، نوصل للنقطة على طول (من غير ما "نعدّيها" ونرجع)
+        // if this step would overshoot the waypoint, snap to it instead of bouncing back and forth
         if (d <= Math.max(4, 190 * dt)) {
           mine.x = target.x; mine.y = target.y;
           if (d > 0.5) { mine.angle = Math.atan2(ddx, ddy); mine.walkT += dt; }
@@ -529,7 +595,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
       }
     }
     mine.moving = !!(dx || dy);
-    mine.running = manual && keys.has('shift');
+    mine.running = manual && (keys.has('shift') || (joy.id !== null && Math.hypot(joy.x, joy.y) > 0.95));
     const speed = mine.running ? 340 : 190;
     if (mine.moving) {
       const n = Math.hypot(dx, dy);
@@ -540,10 +606,10 @@ async function enterRoom({ roomId, password, name, isNew }) {
       if (mine.path && Math.hypot(mine.x - bx, mine.y - by) < 0.01) { mine.path = null; pendingSeat = null; }
     }
     sendPos(false);
-    // النطة بتاخد نص ثانية تقريباً
+    // a jump lasts about half a second
     for (const p of players.values()) if (p.jump > 0) { p.jump += dt / 0.55; if (p.jump >= 1) p.jump = 0; }
 
-    // --- الناس التانية: بنتحرك ناحية آخر مكان وصلنا بنعومة
+    // --- other players: ease towards the last position they sent
     for (const p of players.values()) {
       if (p.id !== me) {
         const ddx = p.tx - p.x, ddy = p.ty - p.y, d = Math.hypot(ddx, ddy);
@@ -562,7 +628,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
       const c = taskCounts[p.id]; p.tasksDone = c?.done || 0; p.tasksTotal = c?.total || 0;
     }
 
-    // --- الأوضة اللي أنا فيها
+    // --- which room am I in
     const room = roomAt(mine.x, mine.y);
     if (room.id !== lastRoom) {
       lastRoom = room.id;
@@ -573,7 +639,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     }
     media.updateVolumes(room.id, id => { const p = players.get(id); return p ? roomAt(p.x, p.y).id : null; });
 
-    // --- الحاجة اللي جنبي
+    // --- what is next to me
     const hs = mine.seat ? null : nearestInteractive(mine.x, mine.y);
     if (hs !== hint) {
       hint = hs;
@@ -599,7 +665,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
 }
 
 // ============================================================
-//  4) الإعدادات
+//  4) Settings
 // ============================================================
 function setupSettings({ onSave, onLeave }) {
   const dlg = $('#settings-dlg');

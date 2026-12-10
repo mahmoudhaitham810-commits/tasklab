@@ -14,10 +14,10 @@
 </head>
 <body>
 
-<!-- ======================= الشاشة الأولى ======================= -->
+<!-- ======================= lobby ======================= -->
 <section id="lobby" class="screen">
   <div class="lobby-bg"></div>
-  <!-- شريط شققك على الجنب (زي Recent chats) -->
+  <!-- apartments sidebar -->
   <aside class="apt-sidebar glass">
     <div class="side-head"><img src="assets/logo.png" alt=""><b>شققك</b></div>
     <button type="button" id="side-new" class="btn primary wide">＋ شقة جديدة</button>
@@ -55,28 +55,28 @@
   </div>
 </section>
 
-<!-- ======================= الشقة ======================= -->
+<!-- ======================= apartment ======================= -->
 <section id="app" class="screen" hidden>
   <div id="stage">
     <canvas id="canvas"></canvas>
 
-    <!-- فوق شمال: اسم الشقة -->
+    <!-- top: apartment name -->
     <div class="hud hud-tl glass" id="apt-switch" title="شققك" role="button" tabindex="0">
       <img src="assets/logo.png" class="tb-logo" alt="">
       <div class="apt"><b id="apt-title">الشقة</b><span id="conn-status" class="conn">بيتصل...</span></div>
       <span class="caret">▾</span>
     </div>
     <div id="apt-menu" class="apt-menu glass" hidden></div>
-    <!-- فوق في النص: مين موجود -->
+    <!-- top centre: who is here -->
     <div id="people" class="hud hud-tc glass"></div>
-    <!-- فوق يمين -->
+    <!-- top: timer, invite, fullscreen, settings -->
     <div class="hud hud-tr">
       <button id="timer-pill" class="pill glass" data-phase="idle">⏱ التايمر</button>
       <button id="invite-btn" class="btn primary">➕ ادعي صحابك</button>
       <button id="fs-btn" class="icon-btn glass" title="فول سكرين (F)">⛶</button>
       <button id="settings-btn" class="icon-btn glass" title="الإعدادات">⚙️</button>
     </div>
-    <!-- التحكم في الكاميرا -->
+    <!-- camera controls -->
     <div class="hud cam-ctrls glass">
       <button data-cam="left" title="لف شمال">⟲</button>
       <button data-cam="right" title="لف يمين">⟳</button>
@@ -85,11 +85,15 @@
       <button data-cam="overview" title="شوف الشقة كلها (V)">🗺️</button>
     </div>
 
+    <!-- touch screens only: a joystick to walk and a jump button -->
+    <div id="joystick" class="joystick" hidden><div class="joy-knob"></div></div>
+    <button id="jump-btn" class="jump-btn glass" hidden title="نط">⤒</button>
+
     <div id="hotspot-hint" class="glass" hidden></div>
     <div id="seat-bar" class="glass" hidden><span id="seat-text"></span><button id="stand-btn" class="btn primary">🧍 قوم <kbd>X</kbd></button></div>
     <button id="back-to-study" class="btn primary float-cta" hidden>📚 البريك خلص! ارجع أوضة المذاكرة</button>
 
-    <!-- اللوحة الجانبية -->
+    <!-- side panel -->
     <aside id="side" class="side glass" hidden>
       <header class="side-head"><h3 id="side-title"></h3><button id="side-close" class="icon-btn" title="اقفل">✕</button></header>
       <div class="side-body">
@@ -101,7 +105,7 @@
       </div>
     </aside>
 
-    <!-- شباك الفيديو: صغير / شاشة كبيرة / فول سكرين -->
+    <!-- video window: mini / big screen / fullscreen -->
     <div id="video-win" class="vwin glass" data-mode="mini" hidden>
       <header class="vwin-head">
         <span id="vwin-title">🎵</span>
@@ -114,7 +118,7 @@
       <div class="vwin-body"><div id="yt-frame"></div></div>
     </div>
 
-    <!-- الشريط اللي تحت -->
+    <!-- bottom bar -->
     <nav class="bottom-bar glass">
       <button id="mic-btn" class="ctrl off" title="المايك (M)"><span>🎙️</span><small>المايك</small></button>
       <button id="cam-btn" class="ctrl off" title="الكاميرا (C)"><span>📷</span><small>الكاميرا</small></button>
@@ -138,11 +142,11 @@
       <button class="ctrl" data-panel="games"><span>🎮</span><small>الألعاب</small></button>
       <button class="ctrl" data-panel="chat"><span>💬</span><small>الشات</small><i class="badge" hidden></i></button>
     </nav>
-    <div class="move-hint">اتحرك بـ <kbd>W A S D</kbd> زي الألعاب · <kbd>Shift</kbd> جري · <kbd>Space</kbd> نط · <kbd>← →</kbd> أو اسحب بالماوس تلف الكاميرا · <kbd>E</kbd> تقعد/تفتح · <kbd>V</kbd> منظر من فوق</div>
+    <div class="move-hint">اتحرك بـ <kbd>W A S D</kbd> زي الألعاب · <kbd>Shift</kbd> جري · <kbd>Space</kbd> نط · <kbd>Q</kbd> <kbd>R</kbd> أو اسحب بالماوس تلف الكاميرا · <kbd>E</kbd> تقعد/تفتح · <kbd>V</kbd> منظر من فوق</div>
   </div>
 </section>
 
-<!-- ======================= الإعدادات ======================= -->
+<!-- ======================= settings ======================= -->
 <dialog id="settings-dlg" class="dlg">
   <form method="dialog">
     <h2>⚙️ الإعدادات</h2>

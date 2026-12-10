@@ -1,6 +1,6 @@
 /* ============================================================
-   7EdTech Lab — الديزاين
-   كل الألوان متجمعة في :root، غيّر هنا والتطبيق كله يتغير
+   7EdTech Lab styles
+   All colours live in :root, change them there to retheme the app
    ============================================================ */
 :root {
   --bg: #12141d;
@@ -33,7 +33,7 @@ input { font: inherit; color: inherit; }
 .muted { color: var(--muted); }
 .hint { color: var(--muted); font-size: 12.5px; line-height: 1.7; margin: 10px 0 0; }
 
-/* ---------- عناصر أساسية ---------- */
+/* ---------- base ---------- */
 .input {
   width: 100%; padding: 11px 14px; border-radius: 12px; border: 1px solid var(--line);
   background: var(--bg2); outline: none; transition: border-color .15s, box-shadow .15s;
@@ -64,7 +64,7 @@ kbd { background: var(--card2); border-radius: 6px; padding: 0 6px; border: 1px 
 .switch input:checked { background: var(--green); }
 .switch input:checked::after { right: 21px; }
 
-/* ---------- اللوبي ---------- */
+/* ---------- lobby ---------- */
 .screen { position: fixed; inset: 0; }
 #lobby { display: flex; overflow-y: auto; padding: 24px; }
 .lobby-bg {
@@ -116,7 +116,7 @@ kbd { background: var(--card2); border-radius: 6px; padding: 0 6px; border: 1px 
 @media (max-width: 640px) { .lobby-actions { grid-template-columns: 1fr; } .lobby-card { padding: 20px; } }
 @media (max-width: 900px) { #lobby { flex-direction: column; } .apt-sidebar { position: static; flex: none; margin: 0 0 16px; max-height: 300px; } }
 
-/* ---------- الشقة (كل حاجة عايمة فوق المشهد الـ 3D) ---------- */
+/* ---------- in the apartment (everything floats over the 3D scene) ---------- */
 #app { background: #1a1d2b; }
 #stage { position: absolute; inset: 0; overflow: hidden; }
 #canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: pointer; }
@@ -169,7 +169,7 @@ kbd { background: var(--card2); border-radius: 6px; padding: 0 6px; border: 1px 
 .pop.emojis button:hover { transform: scale(1.2); }
 .move-hint { position: absolute; bottom: 86px; left: 50%; transform: translateX(-50%); font-size: 12px; color: #c9cfe0; background: rgba(15,17,27,.6); padding: 4px 14px; border-radius: 99px; white-space: nowrap; pointer-events: none; transition: opacity 1s; z-index: 4; }
 
-/* ---------- اللوحة الجانبية ---------- */
+/* ---------- side panel ---------- */
 .side { position: absolute; top: 72px; bottom: 92px; left: 14px; width: 370px; border-radius: 22px; z-index: 7; display: flex; flex-direction: column; overflow: hidden; animation: slidein .2s ease-out; }
 @keyframes slidein { from { opacity: 0; transform: translateX(-16px); } }
 .side-head { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 8px; border-bottom: 1px solid var(--line); }
@@ -180,7 +180,7 @@ kbd { background: var(--card2); border-radius: 6px; padding: 0 6px; border: 1px 
 .section-title { margin: 22px 0 8px; font-size: 14px; color: var(--muted); }
 body.side-open .cam-ctrls { left: 398px; }
 
-/* ---------- شباك الفيديو ---------- */
+/* ---------- video window ---------- */
 .vwin { position: absolute; z-index: 7; border-radius: 16px; overflow: hidden; display: flex; flex-direction: column; transition: all .25s ease; }
 .vwin[data-mode=mini] { right: 14px; bottom: 92px; width: 340px; }
 .vwin[data-mode=theater] { left: 50%; top: 50%; transform: translate(-50%, -54%); width: min(1100px, 76vw); z-index: 9; box-shadow: 0 0 0 100vmax rgba(5,6,12,.55), 0 20px 60px rgba(0,0,0,.6); }
@@ -210,7 +210,21 @@ body.side-open .cam-ctrls { left: 398px; }
   #hotspot-hint, #seat-bar { bottom: 70px; }
 }
 
-/* ---------- التاسكات ---------- */
+/* ---------- touch controls ---------- */
+.joystick { position: absolute; left: 22px; bottom: 120px; width: 124px; height: 124px; border-radius: 50%; z-index: 7;
+  background: rgba(22, 25, 38, .45); border: 2px solid rgba(255,255,255,.18); backdrop-filter: blur(6px); touch-action: none; }
+.joy-knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%;
+  background: rgba(255,255,255,.85); box-shadow: 0 4px 14px rgba(0,0,0,.35); pointer-events: none; transition: transform .08s; }
+.joystick.active .joy-knob { transition: none; background: #fff; }
+.joystick.run { border-color: var(--primary2); }
+.jump-btn { position: absolute; right: 26px; bottom: 140px; width: 64px; height: 64px; border-radius: 50%; font-size: 26px; z-index: 7; touch-action: none; }
+.jump-btn:active { transform: scale(.92); }
+body.touch .cam-ctrls { top: 70px; transform: none; flex-direction: row; }
+body.touch .cam-ctrls button[data-cam=left], body.touch .cam-ctrls button[data-cam=right] { display: none; }
+body.touch .move-hint { display: none; }
+body.touch.side-open .joystick, body.touch.side-open .jump-btn { display: none; }
+
+/* ---------- tasks ---------- */
 .who { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
 .who span { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 13px; }
 .progress { height: 6px; background: var(--card2); border-radius: 99px; overflow: hidden; margin-bottom: 10px; }
@@ -227,7 +241,7 @@ body.side-open .cam-ctrls { left: 398px; }
 .task.ro .chk { width: 18px; height: 18px; font-size: 11px; border-radius: 6px; }
 .friend { background: var(--card); border-radius: 14px; padding: 12px; margin-bottom: 10px; border: 1px solid var(--line); }
 
-/* ---------- التايمر ---------- */
+/* ---------- timer ---------- */
 .timer-ring { position: relative; width: 220px; height: 220px; margin: 6px auto 16px; }
 .timer-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .timer-ring circle { fill: none; stroke-width: 9; }
@@ -243,7 +257,7 @@ body.side-open .cam-ctrls { left: 398px; }
 .small-inputs input { width: 58px; padding: 6px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg2); text-align: center; }
 .timer-by { text-align: center; font-size: 12.5px; margin: 10px 0 0; }
 
-/* ---------- المزيكا ---------- */
+/* ---------- music ---------- */
 .results { display: grid; gap: 6px; margin-top: 10px; }
 .result { display: flex; gap: 10px; align-items: center; text-align: right; padding: 6px; border-radius: 12px; background: var(--card); font-size: 13.5px; }
 .result:hover { background: var(--card2); }
@@ -251,7 +265,7 @@ body.side-open .cam-ctrls { left: 398px; }
 .now { background: var(--card); border-radius: 16px; padding: 14px; margin-top: 14px; display: grid; gap: 10px; border: 1px solid var(--line); }
 .now-title { font-size: 14.5px; }
 .vol input { accent-color: var(--primary); }
-/* ---------- الألعاب ---------- */
+/* ---------- games ---------- */
 #panel-games .locked { display: none; margin-bottom: 12px; }
 #panel-games.is-locked .locked { display: block; }
 #panel-games.is-locked .games { opacity: .35; pointer-events: none; filter: grayscale(.6); }
@@ -273,7 +287,7 @@ body.side-open .cam-ctrls { left: 398px; }
 .react-results { margin-top: 12px; display: grid; gap: 6px; }
 .rr { display: flex; justify-content: space-between; background: var(--card); padding: 8px 12px; border-radius: 10px; }
 
-/* ---------- الشات ---------- */
+/* ---------- chat ---------- */
 #panel-chat { display: flex; flex-direction: column; height: 100%; box-sizing: border-box; }
 #panel-chat[hidden] { display: none; }
 .chat-log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; min-height: 200px; padding-bottom: 10px; }
@@ -282,7 +296,7 @@ body.side-open .cam-ctrls { left: 398px; }
 .msg b { display: block; font-size: 12px; color: var(--primary2); }
 .msg span { overflow-wrap: anywhere; }
 
-/* ---------- ديالوج + توست ---------- */
+/* ---------- dialogs + toasts ---------- */
 .dlg { border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 24px; padding: 24px; width: min(480px, 92vw); box-shadow: var(--shadow); }
 .dlg::backdrop { background: rgba(0, 0, 0, .55); backdrop-filter: blur(3px); }
 .dlg h2 { margin: 0 0 14px; }
@@ -305,3 +319,8 @@ body.side-open .cam-ctrls { left: 398px; }
 @keyframes tin { from { opacity: 0; transform: translateY(-12px) scale(.96); } }
 
 ::-webkit-scrollbar { width: 8px; } ::-webkit-scrollbar-thumb { background: var(--card2); border-radius: 8px; }
+
+@media (max-width: 480px) {
+  #fs-btn { display: none; }
+  .apt b { max-width: 84px; }
+}

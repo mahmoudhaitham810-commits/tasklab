@@ -1,6 +1,6 @@
 // ============================================================
-//  media.js — المايك والكاميرا (WebRTC)
-//  الصوت والصورة بيروحوا مباشرة بين الأجهزة، مش بيعدّوا على أي سيرفر.
+//  media.js: microphone and camera (WebRTC)
+//  Audio and video go straight between browsers, never through a server.
 // ============================================================
 import { settings } from './store.js';
 
@@ -8,13 +8,13 @@ export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking }) {
   const { room } = net;
   let micStream = null, camStream = null, micOn = false;
   const remoteAudio = new Map(); // userId -> <audio>
-  const analyzers = new Map();   // userId -> analyser (عشان نعرف مين بيتكلم)
+  const analyzers = new Map();   // used to tell who is speaking
   let actx = null;
 
   const audioBox = document.createElement('div');
   audioBox.hidden = true; document.body.appendChild(audioBox);
 
-  // أي حد يدخل بعدنا لازم نبعتله الستريمز اللي شغالة عندنا
+  // anyone who joins later needs our running streams too
   room.onPeerJoin(({ peerId }) => {
     if (micStream) room.addStream(micStream, { target: peerId, metadata: { kind: 'mic' } });
     if (camStream) room.addStream(camStream, { target: peerId, metadata: { kind: 'cam' } });
@@ -53,7 +53,7 @@ export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking }) {
     } catch {}
   }
 
-  // بنشوف مين بيتكلم كل 150ms (عشان نرسم إطار أخضر حوالين راسه)
+  // check who is speaking every 150ms (draws the green ring)
   setInterval(() => {
     for (const [id, { an, buf }] of analyzers) {
       an.getByteTimeDomainData(buf);
@@ -101,7 +101,7 @@ export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking }) {
       return true;
     },
 
-    // صوت كل واحد بيتحدد حسب الأوضة: لو "نفس الأوضة بس" هتسمع اللي معاك بس
+    // per-room volume: in "same room" mode you only hear people next to you
     updateVolumes(myRoom, roomOf) {
       for (const [id, a] of remoteAudio) {
         const same = roomOf(id) === myRoom;

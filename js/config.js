@@ -1,19 +1,19 @@
 // ============================================================
-//  config.js — كل الثوابت وشكل البيت في مكان واحد
-//  عايز تزود أوضة أو قطعة أثاث أو كرسي؟ ده الملف اللي تعدل فيه.
+//  config.js: constants and the whole floor plan in one place.
+//  Adding a room, a piece of furniture or a seat? This is the file.
 //
-//  الإحداثيات هنا 2D (x يمين، y لتحت) بوحدة "بكسل".
-//  الـ 3D بيحوّلها: كل 60 بكسل = 1 متر، و y بتبقى z.
-//  البيت كله 2400×1600 بكسل = 40×27 متر تقريباً.
+//  Coordinates are 2D pixels (x to the right, y down).
+//  The 3D scene maps them at 60 px = 1 m, with y becoming z.
+//  The house is 2400x1600 px, roughly 40x27 m.
 // ============================================================
 
-// appId لازم يفضل زي ما هو عشان الشقق القديمة تفضل شغالة
+// never change appId: existing invite links depend on it
 export const APP_ID = 'tasklab-study-apartment-v1';
 export const APP_NAME = '7EdTech Lab';
 
 export const WORLD = { w: 2400, h: 1600 };
 export const PX_PER_M = 60;
-export const WALL_H = 3.0; // ارتفاع الحيطان والسقف بالمتر
+export const WALL_H = 3.0; // wall and ceiling height in meters
 
 export const ROOMS = [
   { id: 'study',   name: 'أوضة المذاكرة', emoji: '📚', x: 0,    y: 0,   w: 900,  h: 720, floor: 'wood' },
@@ -26,8 +26,8 @@ export const ROOMS = [
   { id: 'bed2',    name: 'أوضة النوم 2',  emoji: '🛏️', x: 1900, y: 900, w: 500,  h: 700, floor: 'carpet2' },
 ];
 
-// ---------- الحيطان ----------
-// حيطة أفقية/رأسية بتتقطع عند الأبواب. doors = [[من، لحد], ...]
+// ---------- walls ----------
+// horizontal/vertical walls with gaps for doors. doors = [[from, to], ...]
 const T = 16;
 function hWall(y, x0, x1, doors = []) {
   const out = []; let x = x0;
@@ -47,12 +47,12 @@ export const WALLS = [
   ...hWall(720, T, 2400 - T, [[375, 525], [1225, 1375], [1975, 2125]]),
   ...hWall(900, T, 2400 - T, [[325, 475], [1075, 1225], [1625, 1775], [2075, 2225]]),
   ...vWall(900, T, 712, [[280, 430]]),
-  ...vWall(1700, T, 712, [[220, 520]]),          // المطبخ مفتوح على الليفينج
+  ...vWall(1700, T, 712, [[220, 520]]),          // kitchen is open to the living room
   ...vWall(800, 908, 1600 - T), ...vWall(1500, 908, 1600 - T), ...vWall(1900, 908, 1600 - T),
 ];
 
-// ---------- الأثاث ----------
-// seats: أماكن القعدة. face: الوش باصص فين (n/s/e/w). pose: sit أو lie. exit: فين تقف لما تقوم.
+// ---------- furniture ----------
+// seats: where you can sit. face: n/s/e/w. pose: sit or lie. exit: where you stand up.
 const seat = (x, y, face, exit, pose = 'sit') => ({ x, y, face, pose, exit });
 const desk = (x, y) => ({ type: 'desk', x, y, w: 240, h: 64, solid: true, hotspot: 'tasks', label: 'مكتب المذاكرة',
   seats: [60, 180].map(dx => seat(x + dx, y + 88, 'n', { x: x + dx, y: y + 126 })) });
@@ -63,14 +63,14 @@ const bed = (x, y, color) => ({ type: 'bed', x, y, w: 110, h: 140, solid: true, 
 const plant = (x, y) => ({ type: 'plant', x, y, w: 40, h: 40, solid: true });
 
 export const FURNITURE = [
-  // ---- أوضة المذاكرة
+  // ---- study room
   { type: 'bookshelf', x: 80, y: 18, w: 200, h: 40, solid: true },
   { type: 'whiteboard', x: 340, y: 18, w: 240, h: 30, solid: true, hotspot: 'timer', label: 'سبورة التايمر' },
   { type: 'bookshelf', x: 640, y: 18, w: 220, h: 40, solid: true },
   pc(130), pc(280), pc(430),
   desk(280, 200), desk(580, 200), desk(280, 440), desk(580, 440),
   plant(24, 650), plant(840, 650),
-  // ---- الليفينج
+  // ---- living room
   { type: 'rug', x: 1070, y: 150, w: 460, h: 400 },
   { type: 'tv', x: 1150, y: 18, w: 300, h: 30, solid: true, hotspot: 'screen', label: 'الشاشة' },
   { type: 'speaker', x: 1100, y: 20, w: 36, h: 36, solid: true, hotspot: 'screen' },
@@ -82,7 +82,7 @@ export const FURNITURE = [
   { type: 'armchair', x: 960, y: 100, w: 76, h: 84, solid: true, label: 'الفوتيه', flip: true, seats: [seat(996, 142, 'e', { x: 1070, y: 142 })] },
   plant(930, 650), plant(1640, 650), plant(1640, 30),
   { type: 'lamp', x: 1600, y: 560, w: 44, h: 44, solid: true },
-  // ---- المطبخ والسفرة
+  // ---- kitchen and dining
   { type: 'kitchencounter', x: 1730, y: 18, w: 480, h: 62, solid: true, label: 'المطبخ' },
   { type: 'fridge', x: 2240, y: 18, w: 80, h: 70, solid: true },
   { type: 'island', x: 1880, y: 200, w: 300, h: 70, solid: true, label: 'البار',
@@ -90,9 +90,9 @@ export const FURNITURE = [
   { type: 'diningtable', x: 1880, y: 440, w: 300, h: 120, solid: true, label: 'ترابيزة السفرة',
     seats: [...[1930, 2030, 2130].map(x => seat(x, 416, 's', { x, y: 380 })), ...[1930, 2030, 2130].map(x => seat(x, 584, 'n', { x, y: 624 }))] },
   plant(2340, 650), plant(1730, 650),
-  // ---- الطرقة
+  // ---- hall
   plant(30, 760), plant(2330, 760), plant(1160, 740),
-  // ---- أوضة البريك
+  // ---- break room
   { type: 'arcade', x: 40, y: 920, w: 64, h: 60, solid: true, hotspot: 'games', label: 'الأركيد', color: '#9b6cf0' },
   { type: 'arcade', x: 124, y: 920, w: 64, h: 60, solid: true, hotspot: 'games', label: 'الأركيد', color: '#2fb8d1' },
   { type: 'arcade', x: 208, y: 920, w: 64, h: 60, solid: true, hotspot: 'games', label: 'الأركيد', color: '#ef6f8e' },
@@ -103,24 +103,24 @@ export const FURNITURE = [
   { type: 'fridge', x: 690, y: 916, w: 56, h: 56, solid: true },
   { type: 'beanbag', x: 60, y: 1460, w: 60, h: 56, solid: true, color: '#f2a93b', label: 'البين باج', seats: [seat(90, 1490, 'n', { x: 90, y: 1430 })] },
   { type: 'beanbag', x: 170, y: 1480, w: 60, h: 56, solid: true, color: '#ef6f8e', label: 'البين باج', seats: [seat(200, 1510, 'n', { x: 200, y: 1450 })] },
-  // ---- أوضة النوم
+  // ---- bedroom
   bed(840, 960, '#5b8def'), { type: 'nightstand', x: 966, y: 960, w: 42, h: 40, solid: true }, bed(1290, 960, '#ef6f8e'),
   { type: 'rug2', x: 950, y: 1300, w: 340, h: 100 },
   { type: 'wardrobe', x: 1404, y: 1440, w: 76, h: 124, solid: true },
   { type: 'desk', x: 830, y: 1480, w: 240, h: 64, solid: true, label: 'مكتب' },
-  // ---- الحمام
+  // ---- bathroom
   { type: 'sink', x: 1795, y: 918, w: 90, h: 46, solid: true },
   { type: 'bathmat', x: 1600, y: 1250, w: 140, h: 70 },
   { type: 'toilet', x: 1520, y: 1460, w: 50, h: 62, solid: true, label: 'التواليت', seats: [seat(1545, 1490, 's', { x: 1545, y: 1546 })] },
   { type: 'bathtub', x: 1740, y: 1440, w: 140, h: 120, solid: true },
-  // ---- أوضة النوم 2
+  // ---- bedroom 2
   bed(1960, 960, '#3fbf8f'), { type: 'nightstand', x: 2086, y: 960, w: 42, h: 40, solid: true }, bed(2260, 960, '#f2a93b'),
   { type: 'rug2', x: 2000, y: 1300, w: 300, h: 100 },
   { type: 'wardrobe', x: 1920, y: 1440, w: 76, h: 124, solid: true, flip: true },
   plant(2340, 1540),
 ];
 
-// كل كرسي بياخد id ثابت عشان نعرف مين قاعد فين
+// every seat gets a stable id so we know who sits where
 export const SEATS = [];
 FURNITURE.forEach((f, fi) => (f.seats || []).forEach((s, si) => { s.id = `${f.type}${fi}-${si}`; s.furniture = f; SEATS.push(s); }));
 

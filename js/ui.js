@@ -1,9 +1,9 @@
-// أدوات صغيرة بنستخدمها في كل حتة
+// small helpers used everywhere
 export const $ = (s, root = document) => root.querySelector(s);
 export const $$ = (s, root = document) => [...root.querySelectorAll(s)];
 
-// مهم جداً: أي نص جاي من حد تاني لازم نعمله escape قبل ما نحطه في HTML
-// عشان محدش يقدر يحقن كود (XSS)
+// Important: any text that comes from another person must be escaped before it goes into HTML,
+// otherwise someone could inject code (XSS)
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 export const mmss = ms => {

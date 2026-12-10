@@ -1,6 +1,6 @@
 // ============================================================
-//  games.js — ألعاب البريك: XO + لعبة السرعة
-//  عايز تزود لعبة؟ اعمل state جديدة في net.js وحط الـ UI بتاعها هنا.
+//  games.js: break room games. Tic-tac-toe and a reaction game
+//  Adding a game? Create a state in net.js and put its UI here.
 // ============================================================
 import { $, esc } from './ui.js';
 import { play, toast } from './notify.js';
@@ -32,7 +32,7 @@ export function createGames(net, { myName, myRoom }) {
       </div>
     </div>`;
 
-  // ---------- تبويبات ----------
+  // ---------- tabs ----------
   $('.game-tabs', el).addEventListener('click', e => {
     const g = e.target.closest('[data-g]')?.dataset.g; if (!g) return;
     $('.game-tabs .active', el).classList.remove('active'); e.target.classList.add('active');
@@ -85,8 +85,8 @@ export function createGames(net, { myName, myRoom }) {
   net.xo.onChange(renderXO, { replay: true });
   renderXO();
 
-  // ---------- مين أسرع ----------
-  // الجولة: حد بيبدأ → كل جهاز يستنى وقت عشوائي (نفس الرقم للكل) → يبقى أخضر → اللي يدوس الأول يكسب
+  // ---------- reaction game ----------
+  // someone starts a round -> everyone waits the same random delay -> green -> first tap wins
   const pad = $('.react-pad', el);
   let goAt = 0, phase = 'idle', round = 0, timer = null;
 

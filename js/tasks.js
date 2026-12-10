@@ -1,6 +1,6 @@
 // ============================================================
-//  tasks.js — كل واحد بيكتب تاسكاته، والكل شايف مين خلص إيه
-//  كل واحد بيكتب في الخانة بتاعته بس (makeUserState)، فمحدش يقدر يعدّل تاسكات غيره.
+//  tasks.js: everyone writes their own tasks and sees what the others finished
+//  Each person only writes their own slot (makeUserState), so nobody can edit someone else's list.
 // ============================================================
 import { $, esc, uid } from './ui.js';
 import { taskStore } from './store.js';
@@ -10,7 +10,7 @@ export function createTasks(net, { roomId, nameOf, onCounts }) {
   const el = $('#panel-tasks');
   const me = net.self.userId;
   let mine = taskStore.get(roomId);
-  const seenDone = new Map(); // userId -> Set(taskIds) عشان نعرف مين لسه مخلص حاجة جديدة
+  const seenDone = new Map(); // userId -> Set(taskIds), to spot newly finished tasks
 
   el.innerHTML = `
     <form class="task-add row gap">
@@ -68,7 +68,7 @@ export function createTasks(net, { roomId, nameOf, onCounts }) {
     onCounts(counts);
   }
 
-  // تشجيع: لما حد يخلص تاسك الكل يعرف 🎉
+  // cheer: when someone finishes a task, everybody hears about it
   net.tasks.onChange((list, { userId, self }) => {
     const done = new Set((list || []).filter(x => x.done).map(x => x.id));
     const prev = seenDone.get(userId);

@@ -1,26 +1,26 @@
 // ============================================================
-//  scene3d.js — الشقة كلها 3D بـ Three.js
+//  scene3d.js: the apartment in 3D with Three.js
 //
-//  فكرة مهمة: المنطق (الحركة، التصادم، الطريق) لسه 2D في map.js.
-//  الملف ده "بيرسم" بس: بياخد x,y من الخريطة ويحطها في الـ 3D كـ x,z.
-//  الفصل ده بيخلي الكود أبسط، ونفس الفكرة بتتعمل في ألعاب كتير.
+//  Game logic (movement, collisions, pathfinding) stays 2D in map.js.
+//  This file only draws: it takes x,y from the map and places things at x,z.
+//  Keeping the two apart makes both simpler; plenty of games do the same.
 // ============================================================
 import * as THREE from './vendor/three.js';
 import { GLTFLoader, cloneSkinned } from './vendor/three-addons.js';
 import { WORLD, ROOMS, WALLS, FURNITURE, PX_PER_M, WALL_H } from './config.js';
 
-const S = 1 / PX_PER_M;               // بكسل → متر
+const S = 1 / PX_PER_M;               // pixels -> meters
 const FACE = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 };
 export const faceAngle = f => FACE[f] ?? 0;
 
-// ---------- أدوات ----------
+// ---------- helpers ----------
 const matCache = new Map();
 function mat(color, extra = {}) {
   const key = color + JSON.stringify(extra);
   if (!matCache.has(key)) matCache.set(key, new THREE.MeshStandardMaterial({ color, roughness: 0.85, metalness: 0, ...extra }));
   return matCache.get(key);
 }
-// box(عرض، ارتفاع، عمق) بالمتر، وبنحدد مكان قاعدته
+// box(width, height, depth) in meters, positioned by its base
 function box(parent, w, h, d, color, x = 0, y = 0, z = 0, extra) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), color instanceof THREE.Material ? color : mat(color, extra));
   m.position.set(x, y + h / 2, z);
@@ -45,7 +45,7 @@ function canvasTex(w, h, draw) {
 function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
 function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
 
-// ---------- الأرضيات (بنرسمها على canvas ونلزقها texture) ----------
+// ---------- floors (drawn on a canvas and used as a texture) ----------
 function drawFloor(c, r) {
   const { w, h } = r, R = rng(r.x * 7 + r.y * 13 + 1);
   if (r.floor.includes('wood')) {
@@ -87,8 +87,8 @@ function drawFloor(c, r) {
   }
 }
 
-// ---------- الأثاث ----------
-// كل دالة بتبني قطعة في group مركزه نص المستطيل، و W/D هما العرض والعمق بالمتر
+// ---------- furniture ----------
+// each builder fills a group centred on the footprint; W/D are width/depth in meters
 const BUILD = {
   bookshelf(g, W, D) {
     box(g, W, 2.1, D, '#6b4a33');
@@ -111,18 +111,18 @@ const BUILD = {
     api.board = tex;
   },
   pcdesk(g, W, D, f, api) {
-    // مكتب كومبيوتر لازق في الحيطة الشمال والشاشة باصة ناحية الشرق
+    // computer desk against the west wall, screen facing east
     box(g, W, 0.05, D, '#3b4152', 0, 0.72);
     for (const z of [-D / 2 + 0.06, D / 2 - 0.06]) box(g, W - 0.1, 0.72, 0.05, '#2b2f3a', 0, 0, z);
-    box(g, 0.2, 0.45, 0.42, '#1d2030', -W / 2 + 0.2, 0, D / 2 - 0.35); // الكيسة
-    box(g, 0.05, 0.08, 0.3, '#2b2f3a', -0.1, 0.77, 0);                // رجل الشاشة
-    box(g, 0.05, 0.42, 0.72, '#14161f', -0.12, 0.92, 0);               // الشاشة
+    box(g, 0.2, 0.45, 0.42, '#1d2030', -W / 2 + 0.2, 0, D / 2 - 0.35); // tower
+    box(g, 0.05, 0.08, 0.3, '#2b2f3a', -0.1, 0.77, 0);                // monitor stand
+    box(g, 0.05, 0.42, 0.72, '#14161f', -0.12, 0.92, 0);               // monitor
     const tex = canvasTex(256, 160, (c, w, h) => drawPcIdle(c, w, h));
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.38), new THREE.MeshBasicMaterial({ map: tex }));
     scr.rotation.y = Math.PI / 2; scr.position.set(-0.09, 1.13, 0); g.add(scr);
-    box(g, 0.16, 0.02, 0.5, '#d7dce5', 0.12, 0.77, 0);                 // الكيبورد
-    box(g, 0.08, 0.02, 0.06, '#d7dce5', 0.14, 0.77, 0.34);             // الماوس
-    // كرسي جيمنج
+    box(g, 0.16, 0.02, 0.5, '#d7dce5', 0.12, 0.77, 0);                 // keyboard
+    box(g, 0.08, 0.02, 0.06, '#d7dce5', 0.14, 0.77, 0.34);             // mouse
+    // gaming chair
     const seat = f.seats[0];
     const cx = seat.x * S - (f.x + f.w / 2) * S, cz = 0;
     box(g, 0.5, 0.08, 0.5, '#e85d4a', cx, 0.42, cz);
@@ -134,20 +134,20 @@ const BUILD = {
     box(g, W, 0.06, D, '#946645', 0, 0.72);
     for (const [x, z] of [[-W / 2 + 0.08, -D / 2 + 0.08], [W / 2 - 0.08, -D / 2 + 0.08], [-W / 2 + 0.08, D / 2 - 0.08], [W / 2 - 0.08, D / 2 - 0.08]]) box(g, 0.07, 0.72, 0.07, '#6b4a33', x, 0, z);
     for (const sx of [-W / 4, W / 4]) {
-      // لابتوب مفتوح وشاشته باصة لتحت (ناحية الكرسي)
+      // open laptop, screen facing the chair
       box(g, 0.5, 0.025, 0.34, '#c5ccd8', sx, 0.78, 0.05);
       const scr = box(g, 0.5, 0.32, 0.02, '#2b2f3a', sx, 0.8, -0.13);
       scr.rotation.x = -0.25;
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.26), mat('#7fd0ff', { emissive: '#4aa8e8', emissiveIntensity: 0.8 }));
       glow.position.set(sx, 0.96, -0.115); glow.rotation.x = -0.25; g.add(glow);
-      box(g, 0.24, 0.02, 0.3, '#f7f1e3', sx + 0.42, 0.78, 0.02);       // كشكول
-      // كرسي
+      box(g, 0.24, 0.02, 0.3, '#f7f1e3', sx + 0.42, 0.78, 0.02);       // notebook
+      // chair
       const cz = D / 2 + 24 * S;
       box(g, 0.46, 0.07, 0.44, '#3a3f55', sx, 0.42, cz);
       box(g, 0.46, 0.5, 0.07, '#4a5170', sx, 0.49, cz + 0.2);
       cyl(g, 0.03, 0.03, 0.42, '#2b2f3a', sx, 0, cz);
     }
-    // لمبة مكتب
+    // desk lamp
     cyl(g, 0.08, 0.1, 0.03, '#2b2f3a', 0, 0.78, -0.2); cyl(g, 0.015, 0.015, 0.35, '#2b2f3a', 0, 0.8, -0.2);
     const sh = cyl(g, 0.04, 0.12, 0.1, '#f2c14e', 0, 1.12, -0.2); sh.material = mat('#f2c14e', { emissive: '#f2c14e', emissiveIntensity: 0.4 });
   },
@@ -238,9 +238,9 @@ const BUILD = {
   bed(g, W, D, f) {
     box(g, W, 0.35, D, '#6b4a33');
     box(g, W - 0.08, 0.2, D - 0.08, '#f4f1ea', 0, 0.35);
-    box(g, W + 0.04, 0.95, 0.1, '#5e3e28', 0, 0, -D / 2);              // ضهر السرير
-    box(g, W * 0.7, 0.12, 0.38, '#ffffff', 0, 0.55, -D / 2 + 0.32);    // مخدة
-    box(g, W - 0.04, 0.08, D * 0.58, f.color, 0, 0.55, D * 0.2);       // بطانية
+    box(g, W + 0.04, 0.95, 0.1, '#5e3e28', 0, 0, -D / 2);              // headboard
+    box(g, W * 0.7, 0.12, 0.38, '#ffffff', 0, 0.55, -D / 2 + 0.32);    // pillow
+    box(g, W - 0.04, 0.08, D * 0.58, f.color, 0, 0.55, D * 0.2);       // blanket
   },
   nightstand(g, W, D) {
     box(g, W, 0.55, D, '#85603f');
@@ -266,23 +266,23 @@ const BUILD = {
   },
   kitchencounter(g, W, D) {
     box(g, W, 0.9, D, '#e9e4dc');
-    box(g, W + 0.04, 0.05, D + 0.04, '#3b3f4e', 0, 0.9);                 // رخامة
-    for (let x = -W / 2 + 0.45; x < W / 2 - 0.2; x += 0.6) box(g, 0.5, 0.7, 0.02, '#d6cfc3', x, 0.1, D / 2 + 0.01); // ضلف
-    box(g, 0.7, 0.03, 0.5, '#1d2030', -W / 4, 0.95, 0);                    // البوتاجاز
+    box(g, W + 0.04, 0.05, D + 0.04, '#3b3f4e', 0, 0.9);                 // countertop
+    for (let x = -W / 2 + 0.45; x < W / 2 - 0.2; x += 0.6) box(g, 0.5, 0.7, 0.02, '#d6cfc3', x, 0.1, D / 2 + 0.01); // cabinet doors
+    box(g, 0.7, 0.03, 0.5, '#1d2030', -W / 4, 0.95, 0);                    // stove
     for (const [x, z] of [[-0.15, -0.12], [0.15, -0.12], [-0.15, 0.12], [0.15, 0.12]]) cyl(g, 0.08, 0.08, 0.01, '#444a5c', -W / 4 + x, 0.98, z);
     const sink = box(g, 0.6, 0.02, 0.4, '#c5ccd8', W / 4, 0.95, 0); sink.material = mat('#c5ccd8', { metalness: 0.6, roughness: 0.3 });
     box(g, 0.04, 0.3, 0.04, '#9aa7b8', W / 4, 0.95, -0.18);
-    box(g, W, 0.7, 0.35, '#e9e4dc', 0, 1.6, -D / 2 + 0.175);              // دواليب فوق
-    cyl(g, 0.12, 0.12, 0.3, '#e85d4a', 0.3, 0.95, 0.05);                  // كاتل
+    box(g, W, 0.7, 0.35, '#e9e4dc', 0, 1.6, -D / 2 + 0.175);              // wall cabinets
+    cyl(g, 0.12, 0.12, 0.3, '#e85d4a', 0.3, 0.95, 0.05);                  // kettle
   },
   island(g, W, D, f) {
     box(g, W, 1.0, D, '#6b4a33');
     box(g, W + 0.1, 0.06, D + 0.2, '#f2f4f7', 0, 1.0);
-    for (const s of f.seats) {                                             // كراسي بار عالية
+    for (const s of f.seats) {                                             // bar stools
       const sx = s.x * S - (f.x + f.w / 2) * S, sz = s.y * S - (f.y + f.h / 2) * S;
       cyl(g, 0.2, 0.2, 0.06, '#2b2f3a', sx, 0.72, sz); cyl(g, 0.03, 0.03, 0.72, '#9aa7b8', sx, 0, sz); cyl(g, 0.18, 0.2, 0.03, '#9aa7b8', sx, 0, sz);
     }
-    for (const x of [-0.6, 0.1, 0.8]) cyl(g, 0.1, 0.08, 0.08, '#f2a93b', x, 1.06, 0);   // فاكهة
+    for (const x of [-0.6, 0.1, 0.8]) cyl(g, 0.1, 0.08, 0.08, '#f2a93b', x, 1.06, 0);   // fruit
   },
   diningtable(g, W, D, f) {
     box(g, W, 0.06, D, '#85603f', 0, 0.74);
@@ -292,7 +292,7 @@ const BUILD = {
       box(g, 0.44, 0.06, 0.42, '#d7b48a', sx, 0.44, sz);
       for (const [lx, lz] of [[-0.18, -0.17], [0.18, -0.17], [-0.18, 0.17], [0.18, 0.17]]) box(g, 0.04, 0.44, 0.04, '#5e3e28', sx + lx, 0, sz + lz);
       box(g, 0.44, 0.55, 0.05, '#d7b48a', sx, 0.5, sz + back * 0.2);
-      // أطباق
+      // plates
       cyl(g, 0.13, 0.11, 0.015, '#ffffff', sx, 0.8, sz - back * 0.75 * (D / 2) / 1);
     }
     cyl(g, 0.07, 0.07, 0.25, '#c8e6ff', 0, 0.8, 0);
@@ -337,7 +337,7 @@ function drawCode(c, w, h, t) {
   if (Math.floor(t / 400) % 2) { c.fillStyle = '#fff'; c.fillRect(22 + c.measureText(CODE[(start + 10) % CODE.length].slice(0, Math.floor((t / 80) % 30))).width, 140, 6, 2); }
 }
 
-// ---------- الشخصية: ماينكرافت ستايل والراس صورتك ----------
+// ---------- block character: Minecraft-style, your photo as the face ----------
 const SKIN = '#e8b48a', PANTS = '#2c3a66';
 
 function sampleColor(img, x, y, w, h) {
@@ -353,18 +353,18 @@ function sampleColor(img, x, y, w, h) {
 class Character {
   constructor(scene) {
     this.root = new THREE.Group();
-    this.body = new THREE.Group();               // ده اللي بيتلف لما تنام
+    this.body = new THREE.Group();               // this is what tips over when lying down
     this.root.add(this.body);
     this.buildBody();
     this.buildCommon(scene);
   }
 
-  // جسم ماينكرافت: مكعبات
+  // blocky body
   buildBody() {
     this.shirt = new THREE.MeshStandardMaterial({ color: '#5b8def', roughness: 0.9 });
     const pants = mat(PANTS), skin = mat(SKIN), shoes = mat('#3b3b3b');
     const part = (w, h, d, m, x, y, z) => { const p = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); p.position.set(x, y, z); p.castShadow = true; return p; };
-    // رجلين: بنلفّهم من الوسط (الـ pivot)
+    // legs pivot at the hip
     this.legs = [-0.12, 0.12].map(x => {
       const piv = new THREE.Group(); piv.position.set(x, 0.72, 0);
       piv.add(part(0.23, 0.62, 0.25, pants, 0, -0.31, 0), part(0.24, 0.1, 0.27, shoes, 0, -0.67, 0.01));
@@ -376,7 +376,7 @@ class Character {
       piv.add(part(0.2, 0.36, 0.23, this.shirt, 0, -0.16, 0), part(0.19, 0.32, 0.22, skin, 0, -0.5, 0));
       this.body.add(piv); return piv;
     });
-    // الراس: 6 وشوش، الوش اللي قدام هو صورتك
+    // head: six faces, the front one is the photo
     this.faceMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.8 });
     this.sideMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.9 });
     this.hairMat = new THREE.MeshStandardMaterial({ color: '#4a3020', roughness: 0.9 });
@@ -386,16 +386,16 @@ class Character {
     this.body.add(this.head);
   }
 
-  // الحاجات المشتركة بين كل أنواع الشخصيات: الدايرة، اليافطة، الفقاعة
+  // shared by every character type: speaking ring, name tag, chat bubble
   buildCommon(scene) {
-    // الإطار الأخضر لما حد بيتكلم
+    // green ring while talking
     this.ring = new THREE.Mesh(new THREE.RingGeometry(0.34, 0.42, 32), new THREE.MeshBasicMaterial({ color: '#5cf2a0', transparent: true, opacity: 0.9 }));
     this.ring.rotation.x = -Math.PI / 2; this.ring.position.y = 0.02; this.ring.visible = false;
     this.root.add(this.ring);
     this.meRing = new THREE.Mesh(new THREE.RingGeometry(0.42, 0.47, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.6 }));
     this.meRing.rotation.x = -Math.PI / 2; this.meRing.position.y = 0.015; this.meRing.visible = false;
     this.root.add(this.meRing);
-    // اليافطة اللي فوق الراس
+    // name tag above the head
     this.tagTex = canvasTex(512, 96);
     this.tag = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.tagTex, depthTest: false, transparent: true }));
     this.tag.renderOrder = 10; this.tag.scale.set(2.0, 0.375, 1); this.tag.position.y = 2.25;
@@ -417,7 +417,7 @@ class Character {
       t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
       this.photoTex = t;
       if (!this.videoTex) { this.faceMat.map = t; this.faceMat.needsUpdate = true; }
-      // لون الشعر من أول الصورة، ولون الجلد من نصها، عشان جوانب الراس تبقى شبهك
+      // hair colour from the top of the photo, skin from the middle, so the sides of the head match
       const hair = sampleColor(img, 0, 0, img.width, img.height * 0.15) || '#4a3020';
       const skin = sampleColor(img, img.width * 0.3, img.height * 0.45, img.width * 0.4, img.height * 0.3) || SKIN;
       this.hairMat.color.set(hair);
@@ -433,7 +433,7 @@ class Character {
     this.video = video;
     if (video) {
       const t = new THREE.VideoTexture(video); t.colorSpace = THREE.SRGBColorSpace;
-      // بنقص مربع من نص الفيديو
+      // crop a centred square out of the video
       const fit = () => { const vw = video.videoWidth || 4, vh = video.videoHeight || 3, k = Math.min(vw, vh); t.repeat.set((k / vw) * (mirror ? -1 : 1), k / vh); t.offset.set(mirror ? 1 - (1 - k / vw) / 2 : (1 - k / vw) / 2, (1 - k / vh) / 2); };
       fit(); video.addEventListener('loadedmetadata', fit);
       this.videoTex = t; this.faceMat.map = t;
@@ -482,14 +482,15 @@ class Character {
 
   tagHeight(p) { return p.pose === 'lie' ? 1.25 : p.pose === 'sit' ? 2.0 : 2.25; }
 
-  // الوضعيات: ماشي / قاعد / نايم (للشخصية البلوكات)
+  // poses for the block character: walking / sitting / lying
   applyPose(p, dt, now) {
     this.shirt.color.set(p.color || '#5b8def');
     const sw = p.moving && !p.pose ? Math.sin(p.walkT * 11) * 0.7 : 0;
     if (p.pose === 'sit') {
       this.body.rotation.x = 0; this.body.position.set(0, -0.27, 0);
       this.legs.forEach(l => (l.rotation.x = -Math.PI / 2));
-      this.arms.forEach((a, i) => (a.rotation.x = -0.9 + (p.typing ? Math.sin(now / 90 + i * 2) * 0.12 : 0)));
+      const tap = p.act === 'type' || p.act === 'write';
+      this.arms.forEach((a, i) => (a.rotation.x = (p.act === 'read' ? -1.4 : -0.9) + (tap && (p.act === 'type' || i === 1) ? Math.sin(now / 90 + i * 2) * 0.12 : 0)));
     } else if (p.pose === 'lie') {
       this.body.rotation.x = -Math.PI / 2; this.body.position.set(0, 0.78, 0);
       this.legs.forEach(l => (l.rotation.x = 0)); this.arms.forEach(a => (a.rotation.x = 0));
@@ -501,22 +502,22 @@ class Character {
   }
 
   update(p, dt, now, isMe) {
-    // القفزة: قوس بسيط فوق الأرض (j من 0 لـ 1)
+    // jump: a simple arc (j goes 0 -> 1)
     const jumpY = p.jump > 0 && !p.pose ? Math.sin(Math.min(1, p.jump) * Math.PI) * 0.45 : 0;
     this.root.position.set(p.x * S, jumpY, p.y * S);
-    // نلف ناحية الاتجاه بنعومة (أقصر لفة)
+    // turn towards the heading smoothly, the short way round
     let diff = (p.angle ?? 0) - this.angle;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
     this.angle += diff * Math.min(1, dt * 12);
     this.root.rotation.y = this.angle;
     this.meRing.visible = isMe && !p.pose && overviewOn;
-    this.tag.visible = !isMe || overviewOn; // اسمي مش بيظهر فوق راسي وانا ماشي بالكاميرا من ورا
+    this.tag.visible = !isMe || overviewOn; // no name tag over my own head in third person
     this.ring.visible = !!p.speaking && !p.pose;
     this.applyPose(p, dt, now);
     const tagY = this.tagHeight(p);
     this.tag.position.y = tagY;
     this.bubble.position.y = tagY + 0.45;
-    // الاتجاه: الـ sprites بتلف مع الـ root فلازم نرجعهم لمكانهم
+    // sprites rotate with the root, so keep them upright
     this.drawTag(p, isMe);
     const showBubble = p.bubble && p.bubble.until > now;
     this.bubble.visible = !!showBubble;
@@ -533,17 +534,20 @@ class Character {
 }
 
 // ============================================================
-//  الشخصية الواقعية: جسم إنسان (مانيكان) بحركة حقيقية، ووشها صورتك
-//  الموديل والحركات (idle / walk) جايين من ملف GLB واحد، وبنستخدم
-//  AnimationMixer عشان نشغلهم. القعدة والنوم بنعملهم بإننا نلف العضمة بإيدينا.
+//  Realistic character: a rigged mannequin with real animations and your photo as the face.
+//  The model and its clips (idle / walk / run) come from one GLB and play through an
+//  AnimationMixer. Sitting and lying are done by rotating bones by hand.
 // ============================================================
 let humanBase = null;
 let faceMask = null;
 function roundMask() {
-  // ماسك أبيض بحواف مدورة: اللي برة بيتشال (alphaTest) فالصورة تبان مدورة
+  // white mask with rounded corners; alphaTest cuts the rest so the photo looks round
   faceMask ??= canvasTex(128, 128, (c) => { c.fillStyle = '#000'; c.fillRect(0, 0, 128, 128); c.fillStyle = '#fff'; rr(c, 6, 6, 116, 116, 40); c.fill(); });
   return faceMask;
 }
+
+const _q = new THREE.Quaternion(), _pq = new THREE.Quaternion(), _axis = new THREE.Vector3();
+const AX = new THREE.Vector3(1, 0, 0), AY = new THREE.Vector3(0, 1, 0);
 
 class HumanCharacter extends Character {
   constructor(scene, base) { super(scene, base); }
@@ -571,7 +575,7 @@ class HumanCharacter extends Character {
     for (const a of Object.values(this.actions)) a.play();
     this.actions.walk.setEffectiveWeight(0); this.actions.run.setEffectiveWeight(0);
     this.walkW = 0; this.runW = 0;
-    // الوش: لوح صغير مدوّر لازق في عضمة الراس، فبيتحرك معاها في المشي
+    // face: a small rounded plate attached to the head bone, so it follows the walk cycle
     this.faceMat = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.7, alphaMap: roundMask(), alphaTest: 0.5 });
     const face = new THREE.Mesh(new THREE.PlaneGeometry(0.25, 0.25), this.faceMat);
     model.updateMatrixWorld(true);
@@ -579,6 +583,21 @@ class HumanCharacter extends Character {
     this.root.add(face); this.root.updateMatrixWorld(true);
     this.bones.Head.attach(face);
     this.face = face;
+    // props for studying: an open book held in front of the chest, and a pen in the right hand
+    this.book = new THREE.Group();
+    const cover = new THREE.MeshStandardMaterial({ color: '#2f6fd6', roughness: 0.8 });
+    const paper = new THREE.MeshStandardMaterial({ color: '#f4f1e8', roughness: 0.95 });
+    for (const sx of [-1, 1]) {
+      const half = new THREE.Group(); half.rotation.y = sx * 0.28;
+      const c = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.21, 0.01), cover); c.position.x = sx * 0.075; half.add(c);
+      const pg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.2, 0.012), paper); pg.position.set(sx * 0.074, 0, 0.008); half.add(pg);
+      this.book.add(half);
+    }
+    this.book.position.set(0, 0.86, 0.36); this.book.rotation.x = -0.95; this.book.visible = false;
+    this.root.add(this.book);
+    this.pen = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.14, 6), new THREE.MeshStandardMaterial({ color: '#1d2030' }));
+    this.pen.position.set(0, 0.09, 0.03); this.pen.rotation.x = 0.5; this.pen.visible = false;
+    this.bones.RightHand.add(this.pen);
   }
   setAvatar(img) {
     if (this.img === img) return;
@@ -591,11 +610,10 @@ class HumanCharacter extends Character {
     img.complete && img.naturalWidth ? apply() : img.addEventListener('load', apply, { once: true });
   }
   tagHeight(p) { return p.pose === 'lie' ? 1.2 : p.pose === 'sit' ? 1.75 : 2.15; }
-  applyPose(p, dt) {
+  applyPose(p, dt, now) {
     const col = p.color || '#5b8def';
     this.surface.forEach(m => m.color.set(col));
-    // مزج ناعم بين الوقفة والمشي
-    // مزج ناعم بين الوقفة والمشي والجري (Shift)
+    // blend between idle, walk and run (Shift)
     const moving = p.moving && !p.pose;
     const k = Math.min(1, dt * 8);
     this.walkW += ((moving && !p.running ? 1 : 0) - this.walkW) * k;
@@ -607,14 +625,58 @@ class HumanCharacter extends Character {
     this.mixer.update(dt);
     const b = this.bones;
     if (p.pose === 'sit') {
-      // نثني الرجلين: الفخد لقدام 90° والركبة لتحت 90°، وننزل الجسم لمستوى الكرسي
+      // bend the legs: thighs forward 90 degrees, knees down 90, and drop the body to seat height
       for (const side of ['Left', 'Right']) { b[side + 'UpLeg'].rotateX(-Math.PI / 2); b[side + 'Leg'].rotateX(Math.PI / 2); }
-      if (p.typing) for (const side of ['Left', 'Right']) { b[side + 'Arm'].rotateX(-0.7); b[side + 'ForeArm'].rotateX(-0.9); }
       this.body.rotation.x = 0; this.body.position.set(0, -0.56, -0.05);
+      this.studyPose(p.act, now);
     } else if (p.pose === 'lie') {
       this.body.rotation.x = -Math.PI / 2; this.body.position.set(0, 0.74, 0);
     } else {
       this.body.rotation.x = 0; this.body.position.set(0, 0, 0);
+    }
+    if (p.pose !== 'sit') this.book.visible = this.pen.visible = false;
+  }
+  // What the hands do while seated at a desk.
+  //   type  -> both hands on the keyboard, fingers tapping
+  //   write -> head down, right hand moving a pen over the paper
+  //   read  -> holding an open book in front of the chest
+  // Bones are rotated after mixer.update(), so these add on top of the idle clip.
+  // Rotate a bone around an axis given in the character's own space
+  // (x = its right, y = up, z = forward). The rig's local bone axes are
+  // awkward to reason about, so poses are written in body terms instead.
+  // Negative angle around x swings a hanging arm forward.
+  turn(name, axis, angle) {
+    const bone = this.bones[name];
+    bone.parent.getWorldQuaternion(_pq).invert();
+    _axis.copy(axis).applyQuaternion(this.root.quaternion).applyQuaternion(_pq);
+    bone.quaternion.premultiply(_q.setFromAxisAngle(_axis, angle));
+    bone.updateMatrixWorld(true);
+  }
+  studyPose(act, now) {
+    this.book.visible = act === 'read';
+    this.pen.visible = act === 'write';
+    if (!act) return;
+    this.root.updateMatrixWorld(true);
+    const t = now / 1000;
+    if (act === 'read') {
+      // both hands up in front of the chest, holding the book
+      for (const side of ['Left', 'Right']) { this.turn(side + 'Arm', AX, -0.45); this.turn(side + 'ForeArm', AX, -1.6); }
+      this.turn('Neck', AX, 0.3 + Math.sin(t * 0.7) * 0.03);
+    } else if (act === 'type') {
+      // forearms level over the keyboard, hands tapping
+      this.turn('LeftArm', AX, -0.55); this.turn('RightArm', AX, -0.55);
+      this.turn('LeftForeArm', AX, -1.0 + Math.sin(t * 11) * 0.05);
+      this.turn('RightForeArm', AX, -1.0 + Math.sin(t * 11 + 1.7) * 0.05);
+      this.bones.LeftHand.rotateX(Math.sin(t * 17) * 0.15);
+      this.bones.RightHand.rotateX(Math.sin(t * 15 + 1) * 0.15);
+      this.turn('Neck', AX, 0.1);
+    } else {
+      // writing: head down, the right hand draws small loops on the paper and pauses now and then
+      const busy = Math.sin(t * 0.9) > -0.6 ? 1 : 0;
+      this.turn('LeftArm', AX, -0.75); this.turn('LeftForeArm', AX, -0.75);
+      this.turn('RightArm', AX, -0.8); this.turn('RightForeArm', AX, -0.7 + Math.cos(t * 7) * 0.05 * busy);
+      this.turn('RightForeArm', AY, Math.sin(t * 7) * 0.08 * busy);
+      this.turn('Neck', AX, 0.4);
     }
   }
 }
@@ -622,13 +684,13 @@ class HumanCharacter extends Character {
 let overviewOn = false;
 const logoImg = new Image(); logoImg.src = 'assets/logo.png';
 
-// بنحمّل الموديل مرة واحدة في الخلفية. لحد ما يخلص، الكل بيظهر بلوكات
+// load the model once in the background; everyone shows up as blocks until it is ready
 new GLTFLoader().loadAsync('assets/human.glb')
   .then(g => { humanBase = g; })
   .catch(err => console.warn('human model failed, using blocks', err));
 
 // ============================================================
-//  المشهد
+//  The scene
 // ============================================================
 export function createScene(canvas, { quality = 'high' } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality === 'high', powerPreference: 'high-performance' });
@@ -641,7 +703,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   scene.background = new THREE.Color('#1a1d2b');
   const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 200);
 
-  // إضاءة: سما ناعمة + شمس عاملة ضل
+  // lighting: soft sky light + a sun that casts shadows
   scene.add(new THREE.HemisphereLight('#ffffff', '#5a5f80', 1.4));
   const sun = new THREE.DirectionalLight('#fff4e0', 1.9);
   const cx = WORLD.w * S / 2, cz = WORLD.h * S / 2;
@@ -654,7 +716,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   const api = { pcs: [], board: null, tv: null };
   const pickables = [];
 
-  // أرض تحت الشقة
+  // ground under the apartment
   const ground = new THREE.Mesh(new THREE.PlaneGeometry(140, 140), new THREE.MeshStandardMaterial({ color: '#232738' }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(cx, -0.02, cz); ground.receiveShadow = true; scene.add(ground);
 
@@ -666,7 +728,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     scene.add(m); pickables.push(m);
   }
 
-  // الحيطان: لون فاتح والوش اللي فوق غامق
+  // walls: light sides, darker top
   const wallSide = new THREE.MeshStandardMaterial({ color: '#e7e1d6', roughness: 0.95 });
   const wallTop = new THREE.MeshStandardMaterial({ color: '#2a2e40' });
   const solidMats = [wallSide, wallSide, wallTop, wallTop, wallSide, wallSide];
@@ -686,8 +748,8 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     g.traverse(o => { if (o.isMesh) { o.userData.furniture = f; pickables.push(o); } });
     scene.add(g); furnitureGroups.set(f, g);
   }
-  // ---------- السقف + لمبة في كل أوضة ----------
-  // السقف مش بيعمل ضل (castShadow = false) عشان الشمس تفضل تنوّر جوه
+  // ---------- ceilings + one lamp per room ----------
+  // ceilings don't cast shadows, otherwise the sun couldn't light the inside
   const ceilings = new THREE.Group(); scene.add(ceilings);
   const ceilMat = new THREE.MeshStandardMaterial({ color: '#f4f1ea', roughness: 1 });
   const lampMat = new THREE.MeshStandardMaterial({ color: '#fff6dd', emissive: '#fff1c4', emissiveIntensity: 1.2 });
@@ -705,14 +767,14 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     }
   }
 
-  // علامة المكان اللي رايحله + إطار حوالين الحاجة اللي جنبك
+  // marker for where you are walking + outline around the nearby object
   const target = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.26, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8 }));
   target.rotation.x = -Math.PI / 2; target.visible = false; scene.add(target);
   const hl = new THREE.Box3Helper(new THREE.Box3(), new THREE.Color('#5cf2a0')); hl.visible = false; scene.add(hl);
 
-  // ---------- الكاميرا: ورا الشخصية زي الألعاب (Third-person) ----------
-  // الكاميرا بتدور حوالين راسك. ولو فيه حيطة بينك وبينها، بتقرّب لحد قبل الحيطة
-  // بدل ما تعدّي منها (Camera collision) — ودي نفس فكرة GTA وأي لعبة 3D.
+  // ---------- camera: third person, behind the player ----------
+  // The camera orbits your head. If a wall gets between the two, it moves in
+  // in front of the wall instead of clipping through it.
   const cam = { yaw: Math.PI, pitch: 0.28, dist: 3.4, cur: 3.4, overview: false, tx: cx, ty: 1.5, tz: cz };
   const camGoal = { yaw: Math.PI, pitch: 0.28, dist: 3.4 };
   const camRay = new THREE.Ray(), hitP = new THREE.Vector3(), tgt = new THREE.Vector3(), dir = new THREE.Vector3();
@@ -734,17 +796,17 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     if (!ov) {
       camRay.set(tgt, dir);
       for (const bx of camBoxes) { const h = camRay.intersectBox(bx, hitP); if (h) allowed = Math.min(allowed, tgt.distanceTo(hitP) - 0.1); }
-      if (dir.y > 0) allowed = Math.min(allowed, (WALL_H - 0.15 - tgt.y) / dir.y);   // متخبطش في السقف
+      if (dir.y > 0) allowed = Math.min(allowed, (WALL_H - 0.15 - tgt.y) / dir.y);   // don't go through the ceiling
       allowed = Math.max(0.35, allowed);
     }
-    // بتقرّب بسرعة لو فيه حيطة، وبترجع لمكانها بهدوء
+    // pull in fast when blocked, ease back out slowly
     cam.cur += (allowed - cam.cur) * Math.min(1, dt * (allowed < cam.cur ? 25 : 4));
     camera.position.copy(tgt).addScaledVector(dir, cam.cur);
     camera.lookAt(tgt);
     ceilings.visible = !ov;
   }
 
-  // ---------- الشاشات الحية ----------
+  // ---------- live screens ----------
   let boardText = '', tvKey = '', lastScreens = 0;
   function updateScreens(now, live) {
     if (api.board && live.timerText !== boardText) {
@@ -754,7 +816,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
       c.fillStyle = live.timerPhase === 'focus' ? '#e85d4a' : live.timerPhase === 'break' ? '#2f9e6e' : '#5b6b8a';
       c.textAlign = 'center';
       if (live.timerPhase === 'idle') {
-        // مفيش تايمر شغال: اللوجو واسم البراند (مقاس الكلام بيتظبط عشان ميتقصّش)
+        // no timer running: show the logo and name (text is fitted so it never gets cut)
         c.direction = 'ltr';
         if (logoImg.complete && logoImg.naturalWidth) c.drawImage(logoImg, 40, cv.height / 2 - 70, 140, 140);
         else logoImg.addEventListener('load', () => (boardText = ''), { once: true });
@@ -800,7 +862,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     }
   }
 
-  // ---------- الضغط على الشقة ----------
+  // ---------- clicking in the scene ----------
   const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
   function pick(clientX, clientY) {
     const r = canvas.getBoundingClientRect();
@@ -828,7 +890,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     pick,
     get yaw() { return cam.yaw; },
     rotate(d) { camGoal.yaw += d; },
-    // نحط الكاميرا ورا ضهر الشخصية (لما تقعد مثلاً تشوف اللي قدامك)
+    // put the camera behind the character (e.g. after sitting, so you see the desk)
     behind(angle) { let d = angle + Math.PI - camGoal.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camGoal.yaw += d; },
     tilt(d) { camGoal.pitch = Math.max(-0.25, Math.min(1.25, camGoal.pitch + d)); },
     zoom(f) { camGoal.dist = Math.max(1.4, Math.min(10, camGoal.dist * f)); },

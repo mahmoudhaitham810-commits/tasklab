@@ -1,9 +1,9 @@
 // ============================================================
-//  timer.js — بومودورو مشترك: كل الناس شايفة نفس التايمر
+//  timer.js: shared pomodoro, everyone sees the same countdown
 //
-//  الفكرة الذكية: مش بنبعت "فاضل كام ثانية" كل ثانية.
-//  بنبعت مرة واحدة "التايمر بيخلص الساعة كام" (endsAt)،
-//  وكل جهاز بيحسب الباقي لوحده. أقل نت وأدق.
+//  We don't broadcast the remaining seconds every second.
+//  We send the end time once (endsAt)
+//  and every browser works out the rest. Less traffic and more accurate.
 // ============================================================
 import { $, esc, mmss } from './ui.js';
 import { DEFAULT_TIMER } from './config.js';
@@ -50,7 +50,7 @@ export function createTimer(net, { myName, goTo }) {
     set({ [k]: v });
   });
 
-  // لما الحالة تتغير (من عندي أو من حد تاني) بنشوف هل ده انتقال يستاهل جرس
+  // on every change (mine or someone else's), check whether it is a transition worth an alarm
   net.timer.onChange(s => {
     const key = s ? `${s.phase}:${s.endsAt}` : null;
     if (lastKey && s && key !== lastKey && state && !s.paused) {
@@ -74,16 +74,16 @@ export function createTimer(net, { myName, goTo }) {
   }
   $('#back-to-study').onclick = () => { $('#back-to-study').hidden = true; goTo('study'); };
 
-  // كل نص ثانية: نحدّث الشاشة، ولو الوقت خلص ننقل للمرحلة اللي بعدها
+  // twice a second: refresh the UI, and move to the next phase when time is up
   function tick() {
     const s = get();
     const ms = s.phase === 'idle' ? s.focus * 60000 : left(s);
     if (s.phase !== 'idle' && !s.paused && ms <= 0) {
-      // كل الأجهزة هتحسب نفس القيمة بالظبط، فمش مهم مين يكتب الأول
+      // every client computes exactly the same value, so it does not matter who writes first
       const next = s.phase === 'focus'
         ? { phase: 'break', endsAt: s.endsAt + s.brk * 60000, auto: true }
         : { phase: 'focus', endsAt: s.endsAt + s.focus * 60000, round: (s.round || 1) + 1, auto: true };
-      if (next.endsAt < Date.now()) { net.timer.set({ ...s, phase: 'idle', paused: false }); } // التاب كانت نايمة كتير
+      if (next.endsAt < Date.now()) { net.timer.set({ ...s, phase: 'idle', paused: false }); } // the tab was asleep for too long
       else net.timer.set({ ...s, ...next });
       return;
     }
@@ -96,7 +96,7 @@ export function createTimer(net, { myName, goTo }) {
     const fg = $('.fg', el);
     fg.style.strokeDashoffset = String(327 * (1 - Math.max(0, Math.min(1, ms / total))));
     for (const k of ['focus', 'brk']) { const inp = $(`[data-k=${k}]`, el); if (document.activeElement !== inp) inp.value = s[k]; }
-    // البادج اللي فوق
+    // top bar pill
     const pill = $('#timer-pill');
     pill.dataset.phase = s.phase;
     pill.textContent = s.phase === 'idle' ? '⏱ التايمر' : `${s.phase === 'focus' ? '📚' : '☕'} ${mmss(ms)}${s.paused ? ' ⏸' : ''}`;

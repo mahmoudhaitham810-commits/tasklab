@@ -1,9 +1,9 @@
 // ============================================================
-//  music.js — الشاشة: مزيكا وفيديوهات YouTube مشتركة (Watch party)
+//  music.js: shared YouTube screen (watch party)
 //
-//  ليه YouTube ومش نرفع أغاني؟ عشان رفع الملفات محتاج storage (ده اللي بيتدفع فيه)
-//  وكمان حقوق ملكية. هنا كل واحد بيشغّل الفيديو من YouTube عنده،
-//  واحنا بنزامن بس "إيه الأغنية + وصلت لفين + شغالة ولا واقفة".
+//  Why YouTube instead of uploading songs? Uploads need storage, which costs money,
+//  and there is copyright. Here everyone plays the video from YouTube themselves,
+//  and we only sync "which video, what position, playing or paused".
 // ============================================================
 import { $, esc } from './ui.js';
 import { settings } from './store.js';
@@ -57,14 +57,14 @@ export function createMusic(net, { myName }) {
     settings.musicOn ? player.unMute() : player.mute();
   }
 
-  // ----- البحث -----
+  // ----- search -----
   $('.music-search', el).addEventListener('submit', async e => {
     e.preventDefault();
     const q = $('input', e.target).value.trim(); if (!q) return;
     const id = videoIdFrom(q);
     if (id) { playVideo(id, ''); $('.results', el).innerHTML = ''; return; }
     if (settings.ytKey) return searchApi(q);
-    // من غير مفتاح API: بنفتح بحث YouTube في تاب جديدة وانت تنسخ اللينك
+    // no API key: open YouTube search in a new tab and let the user paste a link
     $('.results', el).innerHTML = `<div class="callout">
       فتحتلك البحث في YouTube في تاب جديدة. انسخ لينك الأغنية والصقه هنا فوق.<br>
       <span class="muted">عايز البحث يبقى جوه التطبيق؟ حط مفتاح YouTube API المجاني في الإعدادات ⚙️</span></div>`;
@@ -87,7 +87,7 @@ export function createMusic(net, { myName }) {
   }
   $('.results', el).addEventListener('click', e => {
     const b = e.target.closest('.result'); if (!b) return;
-    const tmp = document.createElement('textarea'); tmp.innerHTML = b.dataset.t; // نفك الـ HTML entities بتاعة YouTube
+    const tmp = document.createElement('textarea'); tmp.innerHTML = b.dataset.t; // decode YouTube's HTML entities
     playVideo(b.dataset.id, tmp.value);
     $('.results', el).innerHTML = '';
   });
@@ -104,7 +104,7 @@ export function createMusic(net, { myName }) {
     if (a === 'fs') fullscreen();
   });
 
-  // ----- شباك الفيديو: mini (صغير في الركن) / theater (شاشة كبيرة) / min (متصغّر) -----
+  // ----- video window: mini (corner) / theater (big) / min (collapsed) -----
   const win = $('#video-win');
   function setMode(m) { win.dataset.mode = m; }
   function fullscreen() {
@@ -125,7 +125,7 @@ export function createMusic(net, { myName }) {
 
   const posOf = s => (s.playing ? s.pos + (Date.now() - s.at) / 1000 : s.pos);
 
-  // ----- المزامنة: لما الحالة المشتركة تتغير، نطبقها على البلاير عندي -----
+  // ----- sync: whenever the shared state changes, apply it to my player -----
   async function apply(s) {
     if (!s?.id) {
       player?.stopVideo?.(); current = null; win.hidden = true;
@@ -161,13 +161,13 @@ export function createMusic(net, { myName }) {
   }
   let queue = Promise.resolve();
   net.music.onChange(s => {
-    if (s?.id && !/^[\w-]{11}$/.test(s.id)) return; // ID مش شبه بتاع YouTube = نتجاهله
+    if (s?.id && !/^[\w-]{11}$/.test(s.id)) return; // not a YouTube id, ignore it
     queue = queue.then(() => apply(s)).catch(err => console.warn('music', err));
   }, { replay: true });
 
   return {
     live: () => ({ musicOn: !!net.music.get()?.playing, musicTitle: net.music.get()?.title || '' }),
-    // لما تقعد على الكنبة: الفيديو يكبر. لما تقوم: يرجع صغير
+    // sitting on the sofa enlarges the video, standing up shrinks it again
     theater(on) { if (!net.music.get()?.id) return; if (on) setMode('theater'); else if (win.dataset.mode === 'theater') setMode('mini'); },
     get hasVideo() { return !!net.music.get()?.id; },
   };

@@ -1,6 +1,6 @@
 // ============================================================
-//  map.js — منطق الخريطة: التصادم، الأوض، الكراسي، وإيجاد الطريق
-//  (مفيش رسم هنا خالص. الرسم كله في scene3d.js)
+//  map.js: map logic. Collisions, rooms, seats and pathfinding
+//  (no drawing here; that all lives in scene3d.js)
 // ============================================================
 import { WORLD, ROOMS, WALLS, FURNITURE, SEATS } from './config.js';
 
@@ -19,7 +19,7 @@ export function blocked(x, y, r = FOOT_R) {
   for (const b of blockers) if (circleHitsRect(x, y, r, b)) return true;
   return false;
 }
-// بنحرك على X و Y كل واحد لوحده عشان الشخصية "تزحلق" على الحيطة بدل ما تقف
+// move on x and y separately so the player slides along walls instead of stopping dead
 export function moveWithCollision(p, dx, dy) {
   if (!blocked(p.x + dx, p.y)) p.x += dx;
   if (!blocked(p.x, p.y + dy)) p.y += dy;
@@ -32,7 +32,7 @@ export function roomAt(x, y) {
 
 const distToRect = (x, y, f) => Math.hypot(x - Math.max(f.x, Math.min(x, f.x + f.w)), y - Math.max(f.y, Math.min(y, f.y + f.h)));
 
-// أقرب حاجة تقدر تتفاعل معاها: كرسي/كنبة/سرير، أو هوتسبوت زي السبورة
+// nearest thing you can interact with: a seat, sofa, bed, or a hotspot like the whiteboard
 export function nearestInteractive(x, y, maxDist = 44) {
   let best = null, bestD = maxDist;
   for (const f of FURNITURE) {
@@ -43,7 +43,7 @@ export function nearestInteractive(x, y, maxDist = 44) {
   return best;
 }
 
-// أقرب كرسي فاضي في قطعة أثاث معينة
+// nearest free seat on a given piece of furniture
 export function freeSeatOf(f, x, y, taken) {
   const free = (f.seats || []).filter(s => !taken.has(s.id));
   free.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y));
@@ -51,7 +51,7 @@ export function freeSeatOf(f, x, y, taken) {
 }
 export const seatById = id => SEATS.find(s => s.id === id) || null;
 
-// ---------- إيجاد الطريق (BFS على شبكة) ----------
+// ---------- pathfinding (BFS on a grid) ----------
 const GW = Math.ceil(WORLD.w / GRID), GH = Math.ceil(WORLD.h / GRID);
 const walk = new Uint8Array(GW * GH);
 for (let gy = 0; gy < GH; gy++)
