@@ -37,11 +37,11 @@ export function createTimer(net, { myName, goTo }) {
     <div class="timer-ring"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" class="bg"/><circle cx="60" cy="60" r="52" class="fg"/></svg>
       <div class="timer-center"><div class="timer-phase"></div><div class="timer-time">25:00</div><div class="timer-round"></div></div>
     </div>
-    <div class="row gap center">
+    <div class="timer-btns">
       <button class="btn primary" data-a="focus">${icon('book-open')}مذاكرة</button>
       <button class="btn green" data-a="brk">${icon('coffee')}بريك</button>
-      <button class="btn ghost" data-a="pause" title="وقفة">${icon('pause')}</button>
-      <button class="btn ghost" data-a="stop" title="وقّف">${icon('square')}</button>
+      <button class="btn" data-a="pause">${icon('pause')}وقفة</button>
+      <button class="btn red" data-a="stop">${icon('square')}صفّر</button>
     </div>
     <div class="row gap center small-inputs">
       <label>مذاكرة <input type="number" min="1" max="180" data-k="focus"> د</label>

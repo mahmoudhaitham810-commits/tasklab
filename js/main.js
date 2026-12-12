@@ -191,7 +191,7 @@ function renderRecent(el, { activeId, activeText = '', canDeleteActive = true } 
     return `<button type="button" class="recent-item ${active ? 'active' : ''}" data-id="${esc(r.roomId)}">
       <span class="dot" style="background:${roomColor(r.roomId)}">${esc([...name.trim()][0] || 'ش')}</span>
       <span class="meta"><b dir="auto">${esc(name)}</b><small>${active ? activeText : ago(r.at)}</small></span>
-      ${active && !canDeleteActive ? '' : `<span class="x" data-del="1" title="شيلها من القايمة">${icon('x')}</span>`}</button>`;
+      ${active && !canDeleteActive ? '' : `<span class="x" data-del="1" title="شيلها من القايمة">${icon('x')}</span>`}<span class="go">${icon('chevron-down')}</span></button>`;
   }).join('') : '<div class="empty">لسه معندكش شقق.<br>اعمل شقة جديدة أو ادخل بلينك صاحبك</div>';
 }
 
