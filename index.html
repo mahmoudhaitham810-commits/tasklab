@@ -7,6 +7,13 @@
   <meta name="description" content="شقة مذاكرة أونلاين ليك ولصحابك">
   <link rel="icon" href="favicon.png" type="image/png">
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <!-- installable app (Android, desktop, iPhone "Add to Home Screen") -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="theme-color" content="#12141d">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="7EdTech Lab">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
@@ -23,6 +30,7 @@
       <a href="#how">إزاي بيشتغل</a>
     </nav>
     <div class="l-nav-end">
+      <button type="button" class="btn install-btn" data-install hidden><svg class="ic"><use href="#i-download"/></svg><span>نزّل التطبيق</span></button>
       <button type="button" class="btn ghost friends-side" data-friends><svg class="ic"><use href="#i-users"/></svg><span>أصحابي</span><small class="on-count"></small><i class="badge" hidden></i></button>
     </div>
   </header>
@@ -91,7 +99,7 @@
 
   <section class="l-section" id="how">
     <h2>إزاي بيشتغل؟</h2>
-    <ol class="steps">
+    <ol class="l-steps">
       <li><span class="num">١</span><h3>اكتب اسمك وحط صورتك</h3><p>صورتك بتبقى وش الشخصية بتاعتك جوه الشقة.</p></li>
       <li><span class="num">٢</span><h3>اعمل شقة وابعت اللينك</h3><p>أو استدعي صحابك على طول من «أصحابي».</p></li>
       <li><span class="num">٣</span><h3>ادخلوا وذاكروا سوا</h3><p>شغّلوا التايمر، واكتبوا تاسكاتكم، ويلا.</p></li>
@@ -127,6 +135,7 @@
       <button id="invite-btn" class="btn primary"><svg class="ic"><use href="#i-user-plus"/></svg><span>ادعي صحابك</span></button>
       <button id="friends-btn" class="icon-btn glass" data-friends title="أصحابي"><svg class="ic"><use href="#i-users"/></svg><i class="badge" hidden></i></button>
       <button id="fs-btn" class="icon-btn glass" title="فول سكرين (F)"><svg class="ic"><use href="#i-maximize"/></svg></button>
+      <button id="install-hud" class="icon-btn glass" data-install hidden title="نزّل التطبيق على جهازك"><svg class="ic"><use href="#i-download"/></svg></button>
       <button id="settings-btn" class="icon-btn glass" title="الإعدادات"><svg class="ic"><use href="#i-settings"/></svg></button>
     </div>
     <!-- camera controls -->
@@ -259,6 +268,7 @@
         <label><input type="radio" name="quality" value="low"><span>خفيفة (للابتوب الضعيف)</span></label>
       </div>
     </div>
+    <button type="button" class="btn wide install-row" data-install hidden><svg class="ic"><use href="#i-download"/></svg><span>نزّل 7EdTech Lab كتطبيق على جهازك</span></button>
     <details>
       <summary><svg class="ic"><use href="#i-search"/></svg>البحث عن الأغاني جوه التطبيق (اختياري)</summary>
       <p class="hint">من غير مفتاح، البحث بيفتح YouTube في تاب جديدة وانت تنسخ اللينك. لو عايز البحث جوه التطبيق اعمل مفتاح YouTube Data API مجاني من Google Cloud وحطه هنا. بيتحفظ على جهازك بس.</p>
@@ -268,6 +278,14 @@
       <button type="button" id="leave-btn" class="btn ghost danger"><svg class="ic"><use href="#i-log-out"/></svg>اخرج من الشقة</button>
       <button class="btn primary" id="settings-save">حفظ</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="install-dlg" class="dlg install-dlg">
+  <form method="dialog">
+    <div class="install-head"><img src="icons/icon-192.png" alt=""><div><h2>نزّل 7EdTech Lab</h2><p class="hint">هيبقى على الشاشة الرئيسية بلوجو 7EdTech ويفتح من غير شريط المتصفح</p></div></div>
+    <div id="install-body"></div>
+    <div class="row end"><button class="btn primary">تمام</button></div>
   </form>
 </dialog>
 

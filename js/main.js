@@ -17,6 +17,7 @@ import { createChat } from './chat.js';
 import { createFriends } from './friends.js';
 import { createAnalytics } from './analytics.js';
 import { createScreenShare } from './screenshare.js';
+import { setupInstall } from './install.js';
 import { $, $$, esc } from './ui.js';
 import { icon, mountSprite } from './icons.js';
 
@@ -446,7 +447,8 @@ async function enterRoom({ roomId, password, name, isNew }) {
     setTimeout(() => ($('#copy-invite').textContent = 'نسخ'), 1500);
   };
   if (isNew) setTimeout(() => $('#invite-btn').click(), 600);
-  const toggleFullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
+  const toggleFullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {});
+  if (!document.fullscreenEnabled) $('#fs-btn').hidden = true; // iPhone: no fullscreen API at all
   $('#fs-btn').onclick = toggleFullscreen;
 
   // ============================================================
@@ -811,4 +813,5 @@ function setupSettings({ onSave, onLeave }) {
   $('#leave-btn').onclick = onLeave;
 }
 
+setupInstall();
 setupLobby();

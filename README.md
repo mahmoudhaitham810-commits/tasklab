@@ -22,7 +22,8 @@ It runs entirely in the browser. There is no backend, no database and no account
 - **Chat**, emoji reactions and join notifications.
 - **Invite links.** Create an apartment, share the link, and friends can join at any time. Your apartments are listed in a sidebar so you can switch between them.
 - **Friends.** Every device gets a short friend ID like `7ED-K4P9QZ`. Add someone by their ID once, and from then on you can see when they're online, which apartment they're in, and summon them to yours with one click (or knock to join theirs). No accounts and no database.
-- Works on phones with an on-screen joystick.
+- **Works on phones**, portrait or landscape, with an on-screen joystick and jump button.
+- **Installable app.** The *Install app* button adds 7EdTech Lab to the home screen or desktop with its own icon. On Android and desktop Chrome/Edge it opens the browser's install prompt; on iPhone and iPad, which have no prompt, it shows the Add to Home Screen steps.
 
 | | |
 |---|---|
@@ -100,6 +101,8 @@ js/chat.js        chat and emoji
 js/notify.js      toasts, sounds (generated with WebAudio), notifications
 js/store.js       localStorage
 js/analytics.js   visit, presence and apartment tracking for the admin dashboard
+js/install.js     Install app buttons and the iPhone steps
+manifest.webmanifest, sw.js, icons/   what makes the site installable
 admin/            7EdTech Admin dashboard (PWA) and the database rules
 js/vendor/        Trystero 0.27.0, Three.js r187, GLTFLoader, Firebase 13.5 (app, auth, database)
 assets/           character model and logo

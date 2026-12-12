@@ -82,7 +82,7 @@ const FROM_EMOJI = {
   '🔔': 'bell', '⚠️': 'triangle-alert', '🎙️': 'mic', '📷': 'camera', '🖥️': 'monitor', '✅': 'check',
   '🚪': 'door-open', '👋': 'hand', '🪑': 'armchair', '🧭': 'compass', '✍️': 'user-round', '🎉': 'trophy',
   '🤝': 'heart-handshake', '👥': 'users', '🟢': 'wifi', '📣': 'megaphone', '🙏': 'hand', '🏠': 'house',
-  '⏰': 'timer', '🛋️': 'tv', '📺': 'tv', '💬': 'message-circle',
+  '⏰': 'timer', '🛋️': 'tv', '📺': 'tv', '💬': 'message-circle', '📲': 'download',
 };
 export const iconForEmoji = e => FROM_EMOJI[e] ? icon(FROM_EMOJI[e]) : null;
 
