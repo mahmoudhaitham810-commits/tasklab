@@ -1,0 +1,86 @@
+{
+  "rules": {
+    ".read": "auth != null && auth.uid === '__ADMIN_UID__'",
+    ".write": false,
+
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid && newData.exists()",
+        ".validate": "newData.hasChildren(['name', 'last'])",
+        "name":     { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "avatar":   { ".validate": "newData.isString() && newData.val().length <= 12000" },
+        "color":    { ".validate": "newData.isString() && newData.val().length <= 12" },
+        "friendId": { ".validate": "newData.isString() && newData.val().length <= 12" },
+        "device":   { ".validate": "newData.isString() && newData.val().length <= 60" },
+        "first":    { ".validate": "newData.isNumber() && (!data.exists() || data.val() === newData.val())" },
+        "last":     { ".validate": "newData.val() === now" },
+        "visits":   { ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1" },
+        "$other":   { ".validate": false }
+      }
+    },
+
+    "presence": {
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['name', 'at'])",
+        "name":     { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "room":     { ".validate": "newData.isString() && newData.val().length <= 32" },
+        "roomName": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "at":       { ".validate": "newData.isNumber()" },
+        "since":    { ".validate": "newData.isNumber()" },
+        "$other":   { ".validate": false }
+      }
+    },
+
+    "rooms": {
+      "$room": {
+        ".validate": "$room.matches(/^[A-Za-z0-9_-]{4,32}$/)",
+        "name":    { ".write": "auth != null && newData.exists()", ".validate": "newData.isString() && newData.val().length <= 40" },
+        "created": { ".write": "auth != null && !data.exists()", ".validate": "newData.val() === now" },
+        "by":      { ".write": "auth != null && !data.exists()", ".validate": "newData.val() === auth.uid" },
+        "byName":  { ".write": "auth != null && !data.exists()", ".validate": "newData.isString() && newData.val().length <= 40" },
+        "last":    { ".write": "auth != null", ".validate": "newData.val() === now" },
+        "visits":  { ".write": "auth != null", ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1" },
+        "members": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid && newData.exists()",
+            ".validate": "newData.hasChildren(['name', 'last'])",
+            "name":   { ".validate": "newData.isString() && newData.val().length <= 40" },
+            "last":   { ".validate": "newData.val() === now" },
+            "visits": { ".validate": "newData.isNumber()" },
+            "$other": { ".validate": false }
+          }
+        },
+        "$other": { ".validate": false }
+      }
+    },
+
+    "events": {
+      ".indexOn": ["at"],
+      "$id": {
+        ".write": "auth != null && !data.exists()",
+        ".validate": "newData.hasChildren(['uid', 'name', 't', 'at']) && newData.child('uid').val() === auth.uid",
+        "uid":      { ".validate": true },
+        "name":     { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "t":        { ".validate": "newData.isString() && newData.val().matches(/^(open|join|create|rename)$/)" },
+        "room":     { ".validate": "newData.isString() && newData.val().length <= 32" },
+        "roomName": { ".validate": "newData.isString() && newData.val().length <= 40" },
+        "at":       { ".validate": "newData.val() === now" },
+        "$other":   { ".validate": false }
+      }
+    },
+
+    "days": {
+      "$day": {
+        ".validate": "$day.matches(/^20[0-9][0-9]-[01][0-9]-[0-3][0-9]$/)",
+        "visits": { ".write": "auth != null", ".validate": "newData.isNumber() && newData.val() === (data.exists() ? data.val() : 0) + 1" },
+        "users":  { "$uid": { ".write": "auth != null && auth.uid === $uid", ".validate": "newData.val() === true" } },
+        "newUsers": { "$uid": { ".write": "auth != null && auth.uid === $uid && !data.exists()", ".validate": "newData.val() === true" } },
+        "rooms":  { "$room": { ".write": "auth != null", ".validate": "newData.val() === true" } },
+        "$other": { ".validate": false }
+      }
+    }
+  }
+}
