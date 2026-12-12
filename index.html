@@ -16,32 +16,32 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&family=Lalezar&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
 
-<!-- ======================= lobby / landing page ======================= -->
-<section id="lobby" class="screen landing">
-  <header class="l-nav">
-    <a class="l-logo" href="#top"><img src="assets/logo.png" alt=""><b>7EdTech Lab</b></a>
-    <nav class="l-links">
-      <a href="#features">المميزات</a>
-      <a href="#how">إزاي بيشتغل</a>
-    </nav>
-    <div class="l-nav-end">
+<!-- ======================= lobby: the game's title screen ======================= -->
+<section id="lobby" class="screen title-screen">
+  <div class="ts-bg" aria-hidden="true"><img src="assets/hero.webp" alt=""></div>
+
+  <header class="ts-top">
+    <div class="ts-free"><svg class="ic"><use href="#i-shield-check"/></svg>مجاني ومن غير حسابات</div>
+    <div class="ts-top-end">
       <button type="button" class="btn install-btn" data-install hidden><svg class="ic"><use href="#i-download"/></svg><span>نزّل التطبيق</span></button>
-      <button type="button" class="btn ghost friends-side" data-friends><svg class="ic"><use href="#i-users"/></svg><span>أصحابي</span><small class="on-count"></small><i class="badge" hidden></i></button>
+      <button type="button" class="btn friends-side" data-friends><svg class="ic"><use href="#i-users"/></svg><span>أصحابي</span><small class="on-count"></small><i class="badge" hidden></i></button>
     </div>
   </header>
 
-  <div class="l-hero" id="top">
-    <div class="l-copy">
-      <span class="l-pill"><svg class="ic"><use href="#i-shield-check"/></svg>مجاني ١٠٠٪ ومن غير حسابات</span>
-      <h1>ذاكر مع صحابك،<br>كأنكم في نفس الشقة</h1>
-      <p class="l-sub">شقة مذاكرة أونلاين بتتحرك فيها بشخصيتك وصورتك. تايمر بومودورو واحد للكل، وكل واحد شايف تاسكات التاني.</p>
+  <div class="ts-main">
+    <div class="ts-col">
+      <div class="ts-logo">
+        <img src="assets/logo.png" alt="">
+        <div><h1>7EdTech <span>Lab</span></h1><p>شقة مذاكرة أونلاين. انت وصحابك وتايمر واحد.</p></div>
+      </div>
 
-      <div class="start-card">
+      <div class="panel-card start-card">
+        <div class="card-title"><svg class="ic"><use href="#i-user-round"/></svg>شخصيتك</div>
         <div class="profile-setup">
           <label class="avatar-pick" title="اختار صورتك">
             <img id="avatar-preview" alt="">
@@ -49,70 +49,37 @@
             <input type="file" id="avatar-file" accept="image/*" hidden>
           </label>
           <div class="grow">
-            <label class="lbl" for="name-input">اسمك</label>
-            <input id="name-input" class="input" maxlength="20" placeholder="اكتب اسمك" autocomplete="nickname">
+            <input id="name-input" class="input" maxlength="20" placeholder="اكتب اسمك" autocomplete="nickname" aria-label="اسمك">
             <div id="color-row" class="colors"></div>
           </div>
         </div>
 
         <div class="start-tabs" role="tablist">
-          <button type="button" class="on" data-tab="new" role="tab"><svg class="ic"><use href="#i-house"/></svg>اعمل شقة جديدة</button>
-          <button type="button" data-tab="join" role="tab"><svg class="ic"><use href="#i-key-round"/></svg>ادخل شقة صاحبك</button>
+          <button type="button" class="on" data-tab="new" role="tab"><svg class="ic"><use href="#i-house"/></svg>شقة جديدة</button>
+          <button type="button" data-tab="join" role="tab"><svg class="ic"><use href="#i-key-round"/></svg>شقة صاحبك</button>
         </div>
         <div class="start-pane" data-pane="new">
           <input id="apt-name" class="input" maxlength="30" placeholder="اسم الشقة، مثلاً: شلة الكلية">
-          <button id="create-btn" class="btn primary">اعمل الشقة</button>
+          <button id="create-btn" class="btn play"><svg class="ic"><use href="#i-play"/></svg><span>يلا نبدأ</span></button>
         </div>
         <div class="start-pane" data-pane="join" hidden>
           <input id="invite-input" class="input" placeholder="الصق لينك الدعوة هنا" dir="ltr">
-          <button id="join-btn" class="btn primary">ادخل</button>
-        </div>
-
-        <div class="apt-sidebar">
-          <div class="recent-head"><b>شققك الأخيرة</b><button type="button" id="side-new" class="link-btn"><svg class="ic"><use href="#i-plus"/></svg>شقة جديدة</button></div>
-          <div id="recent" class="recent"></div>
+          <button id="join-btn" class="btn play">ادخل</button>
         </div>
       </div>
     </div>
 
-    <figure class="l-shot">
-      <div class="frame">
-        <div class="frame-bar"><i></i><i></i><i></i></div>
-        <img src="assets/hero.webp" alt="شقة 7EdTech Lab من جوه: أوضة المذاكرة وصحابك قاعدين على المكاتب" width="1600" height="900">
-      </div>
-      <div class="chip-float c1"><svg class="ic"><use href="#i-timer"/></svg><span>جولة مذاكرة <b dir="ltr">24:59</b></span></div>
-      <div class="chip-float c2"><svg class="ic"><use href="#i-users"/></svg><span>صحابك معاك في الشقة</span></div>
-    </figure>
+    <aside class="panel-card apt-sidebar">
+      <div class="card-title recent-head"><span><svg class="ic"><use href="#i-house"/></svg>شققك</span><button type="button" id="side-new" class="link-btn"><svg class="ic"><use href="#i-plus"/></svg>جديدة</button></div>
+      <div id="recent" class="recent"></div>
+      <ul class="ts-feats">
+        <li><svg class="ic"><use href="#i-timer"/></svg>تايمر بومودورو واحد للكل</li>
+        <li><svg class="ic"><use href="#i-list-checks"/></svg>تاسكات كل واحد قدام الشلة</li>
+        <li><svg class="ic"><use href="#i-mic"/></svg>صوت وكاميرا وشير سكرين</li>
+        <li><svg class="ic"><use href="#i-gamepad-2"/></svg>يوتيوب مشترك وألعاب في البريك</li>
+      </ul>
+    </aside>
   </div>
-
-  <section class="l-section" id="features">
-    <h2>كل اللي محتاجه عشان تذاكروا سوا</h2>
-    <div class="feat-grid">
-      <article class="feat"><span class="feat-ic"><svg class="ic"><use href="#i-mic"/></svg></span><h3>صوت وكاميرا</h3><p>اتكلموا عادي، وتقدر تختار تسمع اللي في نفس الأوضة بس.</p></article>
-      <article class="feat"><span class="feat-ic"><svg class="ic"><use href="#i-timer"/></svg></span><h3>تايمر بومودورو مشترك</h3><p>الكل بيبدأ المذاكرة وياخد البريك في نفس الوقت.</p></article>
-      <article class="feat"><span class="feat-ic"><svg class="ic"><use href="#i-list-checks"/></svg></span><h3>تاسكات قدام الكل</h3><p>كل واحد يكتب هيذاكر إيه، والشلة تشوف مين خلّص.</p></article>
-      <article class="feat"><span class="feat-ic"><svg class="ic"><use href="#i-tv"/></svg></span><h3>شاشة يوتيوب مشتركة</h3><p>مزيكا أو شرح، شغالين عند الكل في نفس اللحظة.</p></article>
-      <article class="feat"><span class="feat-ic"><svg class="ic"><use href="#i-screen-share"/></svg></span><h3>شير سكرين</h3><p>اعرض شاشتك على شاشة أوضة المذاكرة وصحابك يتفرجوا.</p></article>
-      <article class="feat"><span class="feat-ic"><svg class="ic"><use href="#i-gamepad-2"/></svg></span><h3>ألعاب في البريك</h3><p>XO و«مين أسرع» في أوضة البريك وانتو بتريّحوا.</p></article>
-    </div>
-  </section>
-
-  <section class="l-section" id="how">
-    <h2>إزاي بيشتغل؟</h2>
-    <ol class="l-steps">
-      <li><span class="num">١</span><h3>اكتب اسمك وحط صورتك</h3><p>صورتك بتبقى وش الشخصية بتاعتك جوه الشقة.</p></li>
-      <li><span class="num">٢</span><h3>اعمل شقة وابعت اللينك</h3><p>أو استدعي صحابك على طول من «أصحابي».</p></li>
-      <li><span class="num">٣</span><h3>ادخلوا وذاكروا سوا</h3><p>شغّلوا التايمر، واكتبوا تاسكاتكم، ويلا.</p></li>
-    </ol>
-  </section>
-
-  <footer class="l-foot">
-    <div class="l-band">
-      <p><b>جاهز تذاكر مع الشلة؟</b><span>مجاني بالكامل، ومن غير حسابات ولا تسطيب.</span></p>
-      <a href="#top" class="btn light">ابدأ دلوقتي</a>
-    </div>
-    <div class="l-copy-foot"><img src="assets/logo.png" alt=""><span>© 7EdTech</span></div>
-  </footer>
 </section>
 
 <!-- ======================= apartment ======================= -->

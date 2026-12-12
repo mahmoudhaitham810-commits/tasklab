@@ -38,7 +38,7 @@ export function createMusic(net, { myName }) {
     </form>
     <div class="results"></div>
     <div class="now">
-      <div class="now-title muted">مفيش حاجة شغالة. دوّر على أغنية 🎵</div>
+      <div class="now-title muted">مفيش حاجة شغالة. دوّر على أغنية</div>
       <div class="row gap center">
         <button class="btn" data-a="toggle" title="شغّل / وقّف">${icon('play')}${icon('pause')}</button>
         <button class="btn ghost" data-a="stop">${icon('square')}وقّف للكل</button>
@@ -47,7 +47,7 @@ export function createMusic(net, { myName }) {
       <label class="switch"><input type="checkbox" data-k="on"> <span>أسمع المزيكا (ليا أنا بس)</span></label>
     </div>
     <div class="row gap center"><button class="btn" data-a="theater">${icon('maximize')}شاشة كبيرة</button><button class="btn" data-a="fs">${icon('tv')}فول سكرين</button></div>
-    <p class="hint">الشاشة مشتركة: أي حد يختار أغنية أو فيديو بيشتغل عند الكل في نفس اللحظة (Watch party). الصوت والكتم لكل واحد لوحده. اقعد على الكنبة في الليفينج والفيديو هيكبر لوحده 🛋️</p>`;
+    <p class="hint">الشاشة مشتركة: أي حد يختار أغنية أو فيديو بيشتغل عند الكل في نفس اللحظة (Watch party). الصوت والكتم لكل واحد لوحده. اقعد على الكنبة في الليفينج والفيديو هيكبر لوحده.</p>`;
 
   const vol = $('[data-k=vol]', el), on = $('[data-k=on]', el);
   vol.value = settings.musicVolume; on.checked = settings.musicOn;
@@ -134,11 +134,11 @@ export function createMusic(net, { myName }) {
   async function apply(s) {
     if (!s?.id) {
       player?.stopVideo?.(); current = null; win.hidden = true;
-      $('.now-title', el).textContent = 'مفيش حاجة شغالة. دوّر على أغنية 🎵';
+      $('.now-title', el).textContent = 'مفيش حاجة شغالة. دوّر على أغنية';
       return;
     }
     win.hidden = false;
-    $('.now-title', el).innerHTML = `🎵 <b>${esc(s.title || 'YouTube')}</b> <span class="muted">· ${esc(s.by || '')}</span>`;
+    $('.now-title', el).innerHTML = `${icon('play')}<b>${esc(s.title || 'YouTube')}</b> <span class="muted">· ${esc(s.by || '')}</span>`;
     $('#vwin-title').textContent = s.title || 'YouTube';
     await loadYT();
     if (!player) {

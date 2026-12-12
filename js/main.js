@@ -85,14 +85,6 @@ function setupLobby() {
     $$('.start-pane').forEach(p => (p.hidden = p.dataset.pane !== name));
   };
   $('.start-tabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (t) { showTab(t.dataset.tab); $(`[data-pane=${t.dataset.tab}] .input`).focus(); } };
-  // in-page links scroll without touching location.hash (the hash holds invite links)
-  $('#lobby').addEventListener('click', e => {
-    const a = e.target.closest('a[href^="#"]'); if (!a) return;
-    e.preventDefault();
-    const target = a.getAttribute('href') === '#top' ? $('#lobby') : $(a.getAttribute('href'));
-    if (target === $('#lobby')) $('#lobby').scrollTo({ top: 0, behavior: 'smooth' });
-    else target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
 
   const inv = parseInvite(location.hash);
   if (inv) {
