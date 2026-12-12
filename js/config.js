@@ -34,7 +34,7 @@ export const PX_PER_M = 60;
 export const WALL_H = 3.0; // wall and ceiling height in meters
 
 export const ROOMS = [
-  { id: 'study',   name: 'أوضة المذاكرة', emoji: '📚', x: 0,    y: 0,   w: 900,  h: 720, floor: 'wood' },
+  { id: 'study',   name: 'أوضة المذاكرة', emoji: '📚', x: 0,    y: 0,   w: 900,  h: 720, floor: 'walnut' },
   { id: 'living',  name: 'الليفينج',      emoji: '🛋️', x: 900,  y: 0,   w: 800,  h: 720, floor: 'lightwood' },
   { id: 'kitchen', name: 'المطبخ والسفرة', emoji: '🍽️', x: 1700, y: 0,   w: 700,  h: 720, floor: 'kitchen' },
   { id: 'hall',    name: 'الطرقة',        emoji: '🚪', x: 0,    y: 720, w: 2400, h: 180, floor: 'darkwood' },
@@ -62,7 +62,8 @@ function vWall(x, y0, y1, doors = []) {
 export const WALLS = [
   { x: 0, y: 0, w: 2400, h: T }, { x: 0, y: 1600 - T, w: 2400, h: T },
   { x: 0, y: 0, w: T, h: 1600 }, { x: 2400 - T, y: 0, w: T, h: 1600 },
-  ...hWall(720, T, 2400 - T, [[375, 525], [1225, 1375], [1975, 2125]]),
+  // the empty gap at 900 splits the wall where the study ends, so the study camera can hide its own part
+  ...hWall(720, T, 2400 - T, [[375, 525], [900, 900], [1225, 1375], [1975, 2125]]),
   ...hWall(900, T, 2400 - T, [[325, 475], [1075, 1225], [1625, 1775], [2075, 2225]]),
   ...vWall(900, T, 712, [[280, 430]]),
   ...vWall(1700, T, 712, [[220, 520]]),          // kitchen is open to the living room
@@ -72,24 +73,49 @@ export const WALLS = [
 // ---------- furniture ----------
 // seats: where you can sit. face: n/s/e/w. pose: sit or lie. exit: where you stand up.
 const seat = (x, y, face, exit, pose = 'sit') => ({ x, y, face, pose, exit });
-const desk = (x, y) => ({ type: 'desk', x, y, w: 240, h: 64, solid: true, hotspot: 'tasks', label: 'مكتب المذاكرة',
-  seats: [60, 180].map(dx => seat(x + dx, y + 88, 'n', { x: x + dx, y: y + 126 })) });
-const pc = (y) => ({ type: 'pcdesk', x: 20, y, w: 66, h: 96, solid: true, hotspot: 'tasks', label: 'الكومبيوتر',
-  seats: [seat(116, y + 48, 'w', { x: 158, y: y + 48 })] });
 const bed = (x, y, color) => ({ type: 'bed', x, y, w: 110, h: 140, solid: true, color, label: 'السرير',
   seats: [seat(x + 55, y + 132, 's', { x: x + 55, y: y + 180 }, 'lie')] });
+// A study desk with chairs on one side. side = where the chairs are (n/s/e/w);
+// the person faces the desk. acts[i] = what seat i does there: type (laptop), write or read.
+const FACING = { n: 's', s: 'n', e: 'w', w: 'e' };
+const studyDesk = (x, y, w, h, side, acts) => {
+  const n = acts.length, along = side === 'n' || side === 's';
+  const seats = acts.map((act, i) => {
+    const t = (i + 0.5) / n;
+    let sx, sy, ex, ey;
+    if (along) { sx = ex = x + w * t; sy = side === 'n' ? y - 30 : y + h + 30; ey = side === 'n' ? sy - 50 : sy + 58; }
+    else { sy = y + h * t; sx = side === 'w' ? x - 24 : x + w + 24; ex = sx; ey = y + h + 34; }
+    return { ...seat(sx, sy, FACING[side], { x: ex, y: ey }), act };
+  });
+  return { type: 'studydesk', x, y, w, h, side, solid: true, hotspot: 'tasks', label: 'مكتب المذاكرة', seats };
+};
 const plant = (x, y) => ({ type: 'plant', x, y, w: 40, h: 40, solid: true });
 
 export const FURNITURE = [
-  // ---- study room
-  { type: 'bookshelf', x: 80, y: 18, w: 200, h: 40, solid: true },
-  { type: 'whiteboard', x: 340, y: 18, w: 240, h: 30, solid: true, hotspot: 'timer', label: 'سبورة التايمر' },
-  { type: 'bookshelf', x: 640, y: 18, w: 220, h: 40, solid: true },
-  pc(130), pc(280), pc(430),
-  desk(280, 200), desk(580, 200), desk(280, 440), desk(580, 440),
-  plant(24, 650),
-  // big wall screen for screen sharing, on the wall shared with the living room
-  { type: 'sharescreen', x: 868, y: 470, w: 24, h: 220, solid: true, hotspot: 'share', label: 'شاشة العرض' },
+  // ---- study room: a cozy library. Everyone has a desk and faces the middle of the room,
+  // so in the study camera you see each other. Two shared tables seat 3 and 2.
+  // One screen on the north wall shows the logo, the shared timer and screen shares.
+  // inner wall faces: north y=16, west x=16, east x=892, south y=712
+  { type: 'wallpaper', x: 16, y: 16, w: 876, h: 696, doors: { s: [[375, 525]], e: [[280, 430]] } },
+  { type: 'bookshelf', x: 30, y: 16, w: 220, h: 40, solid: true },
+  { type: 'sharescreen', x: 340, y: 16, w: 220, h: 22, solid: true, hotspot: 'share', label: 'شاشة الأوضة' },
+  { type: 'bookshelf', x: 650, y: 16, w: 220, h: 40, solid: true },
+  { type: 'stringlights', x: 20, y: 16, w: 300, h: 4 },   // fairy lights on both sides of the screen
+  { type: 'stringlights', x: 580, y: 16, w: 300, h: 4 },
+  { type: 'window', x: 16, y: 250, w: 4, h: 150 },
+  { type: 'window', x: 16, y: 560, w: 4, h: 110 },
+  { type: 'rug3', x: 250, y: 150, w: 400, h: 420 },
+  studyDesk(76, 150, 48, 96, 'w', ['write']),            // solo desks along the west wall
+  studyDesk(76, 400, 48, 96, 'w', ['type']),
+  studyDesk(776, 130, 48, 96, 'e', ['read']),            // solo desks along the east wall (door in between)
+  studyDesk(776, 470, 48, 96, 'e', ['type']),
+  studyDesk(342, 230, 216, 52, 'n', ['type', 'write', 'read']), // shared table for 3, facing the camera
+  studyDesk(378, 420, 144, 52, 's', ['write', 'type']),  // shared table for 2, facing the screen
+  { type: 'floorlamp', x: 836, y: 630, w: 36, h: 36, solid: true },
+  { type: 'floorlamp', x: 24, y: 70, w: 32, h: 32, solid: true },
+  plant(836, 66),
+  { type: 'beanbag', x: 40, y: 640, w: 60, h: 56, solid: true, color: '#c8875a', label: 'البين باج', seats: [seat(70, 668, 'n', { x: 70, y: 610 })] },
+  { type: 'beanbag', x: 130, y: 650, w: 60, h: 56, solid: true, color: '#7f9a6b', label: 'البين باج', seats: [seat(160, 678, 'n', { x: 160, y: 620 })] },
   // ---- living room
   { type: 'rug', x: 1070, y: 150, w: 460, h: 400 },
   { type: 'tv', x: 1150, y: 18, w: 300, h: 30, solid: true, hotspot: 'screen', label: 'الشاشة' },
@@ -144,12 +170,12 @@ export const FURNITURE = [
 export const SEATS = [];
 FURNITURE.forEach((f, fi) => (f.seats || []).forEach((s, si) => { s.id = `${f.type}${fi}-${si}`; s.furniture = f; SEATS.push(s); }));
 
-// Where the person sharing their screen stands, next to the wall screen, facing the room.
+// Where the person sharing their screen stands, next to the screen, facing the room.
 // It is not in the screen's seats list, so nobody can "sit" here by clicking the screen:
 // you only get here by starting a share. pose null = standing.
 export const SHARE_SCREEN = FURNITURE.find(f => f.type === 'sharescreen');
-export const SCREEN_CENTER = { x: SHARE_SCREEN.x + SHARE_SCREEN.w, y: SHARE_SCREEN.y + SHARE_SCREEN.h / 2 };
-export const PRESENTER_SPOT = { id: 'present', x: 846, y: 450, face: 'w', pose: null, exit: { x: 846, y: 450 }, furniture: SHARE_SCREEN };
+export const SCREEN_CENTER = { x: SHARE_SCREEN.x + SHARE_SCREEN.w / 2, y: SHARE_SCREEN.y + SHARE_SCREEN.h };
+export const PRESENTER_SPOT = { id: 'present', x: 600, y: 72, face: 's', pose: null, exit: { x: 600, y: 72 }, furniture: SHARE_SCREEN };
 SEATS.push(PRESENTER_SPOT);
 
 export const SPAWN = { x: 1200, y: 810 };
@@ -164,3 +190,12 @@ export const ROOM_STATUS = {
 export const SHIRT_COLORS = ['#5b8def', '#ef6f8e', '#3fbf8f', '#f2a93b', '#9b6cf0', '#2fb8d1', '#e85d4a', '#6b7a99'];
 
 export const DEFAULT_TIMER = { focus: 25, brk: 5 };
+
+// Animal characters: everyone can pick one. Fur colours live in scene3d.js.
+export const ANIMALS = [
+  { id: 'bear', name: 'دبدوب' }, { id: 'fox', name: 'تعلب' }, { id: 'raccoon', name: 'راكون' }, { id: 'cat', name: 'قطة' },
+  { id: 'bunny', name: 'أرنب' }, { id: 'panda', name: 'باندا' }, { id: 'koala', name: 'كوالا' }, { id: 'frog', name: 'ضفدع' },
+];
+export const ACCESSORIES = [
+  { id: 'none', name: 'ولا حاجة' }, { id: 'glasses', name: 'نضارة' }, { id: 'beanie', name: 'طاقية' }, { id: 'headphones', name: 'سماعة' },
+];

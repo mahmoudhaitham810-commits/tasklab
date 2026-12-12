@@ -8,6 +8,8 @@
 import * as THREE from './vendor/three.js';
 import { GLTFLoader, cloneSkinned } from './vendor/three-addons.js';
 import { WORLD, ROOMS, WALLS, FURNITURE, PX_PER_M, WALL_H } from './config.js';
+import { studyBuilders } from './study3d.js';
+import { makeAnimalClass } from './animal3d.js';
 
 const S = 1 / PX_PER_M;               // pixels -> meters
 const SCREEN_W = 3.5, SCREEN_H = SCREEN_W * 9 / 16; // the wall screen for screen sharing, in meters
@@ -49,8 +51,9 @@ function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 214748
 // ---------- floors (drawn on a canvas and used as a texture) ----------
 function drawFloor(c, r) {
   const { w, h } = r, R = rng(r.x * 7 + r.y * 13 + 1);
-  if (r.floor.includes('wood')) {
-    const base = { wood: ['#c99a6b', '#bb8b5c'], lightwood: ['#e4c49b', '#d7b48a'], darkwood: ['#8d6a4c', '#7d5c40'] }[r.floor];
+  const planks = { wood: ['#c99a6b', '#bb8b5c'], lightwood: ['#e4c49b', '#d7b48a'], darkwood: ['#8d6a4c', '#7d5c40'], walnut: ['#9a6a45', '#8a5d3b'] }[r.floor];
+  if (planks) {
+    const base = planks;
     const ph = 22;
     for (let yy = 0, row = 0; yy < h; yy += ph, row++) {
       let xx = -(row % 3) * 40;
@@ -104,35 +107,6 @@ const BUILD = {
       }
     }
   },
-  whiteboard(g, W, D, f, api) {
-    box(g, W + 0.1, 1.2, 0.06, '#8a95a8', 0, 1.0, -D / 2 + 0.05);
-    const tex = canvasTex(512, 256);
-    const m = new THREE.Mesh(new THREE.PlaneGeometry(W, 1.1), new THREE.MeshBasicMaterial({ map: tex }));
-    m.position.set(0, 1.6, -D / 2 + 0.085); g.add(m);
-    api.board = tex;
-  },
-  pcdesk(g, W, D, f, api) {
-    // computer desk against the west wall, screen facing east
-    box(g, W, 0.05, D, '#3b4152', 0, 0.72);
-    for (const z of [-D / 2 + 0.06, D / 2 - 0.06]) box(g, W - 0.1, 0.72, 0.05, '#2b2f3a', 0, 0, z);
-    box(g, 0.2, 0.45, 0.42, '#1d2030', -W / 2 + 0.2, 0, D / 2 - 0.35); // tower
-    box(g, 0.05, 0.08, 0.3, '#2b2f3a', -0.1, 0.77, 0);                // monitor stand
-    box(g, 0.05, 0.42, 0.72, '#14161f', -0.12, 0.92, 0);               // monitor
-    const tex = canvasTex(256, 160, (c, w, h) => drawPcIdle(c, w, h));
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.66, 0.38), new THREE.MeshBasicMaterial({ map: tex }));
-    scr.rotation.y = Math.PI / 2; scr.position.set(-0.09, 1.13, 0); g.add(scr);
-    box(g, 0.16, 0.02, 0.5, '#d7dce5', 0.12, 0.77, 0);                 // keyboard
-    box(g, 0.08, 0.02, 0.06, '#d7dce5', 0.14, 0.77, 0.34);             // mouse
-    // gaming chair, in its own group so it can swivel towards the wall screen
-    const seat = f.seats[0];
-    const chair = new THREE.Group();
-    chair.position.set(seat.x * S - (f.x + f.w / 2) * S, 0, 0); g.add(chair);
-    box(chair, 0.5, 0.08, 0.5, '#e85d4a', 0, 0.42, 0);
-    box(chair, 0.08, 0.8, 0.5, '#e85d4a', 0.24, 0.5, 0);
-    cyl(chair, 0.03, 0.03, 0.42, '#2b2f3a', 0, 0, 0);
-    api.chairs.set(seat.id, { g: chair, base: faceAngle(seat.face) });
-    api.pcs.push({ seatId: seat.id, tex, phase: Math.random() * 100 });
-  },
   desk(g, W, D, f, api) {
     box(g, W, 0.06, D, '#946645', 0, 0.72);
     for (const [x, z] of [[-W / 2 + 0.08, -D / 2 + 0.08], [W / 2 - 0.08, -D / 2 + 0.08], [-W / 2 + 0.08, D / 2 - 0.08], [W / 2 - 0.08, D / 2 - 0.08]]) box(g, 0.07, 0.72, 0.07, '#6b4a33', x, 0, z);
@@ -184,19 +158,27 @@ const BUILD = {
     scr.position.set(0, 1.4, -D / 2 + 0.105); g.add(scr);
     api.tv = tex;
   },
-  // big screen on the study room's east wall, facing west into the room.
-  // It shows a live screen share, a preview picture, or an idle card.
+  // The study room's one screen, on the north wall facing south into the room.
+  // It shows the 7EdTech logo and the shared timer, or a live screen share.
   sharescreen(g, W, D, f, api) {
-    const wall = W / 2;                          // the wall is on the +x side of this footprint
-    box(g, 0.06, 2.05, D, '#0d0f14', wall - 0.05, 0.72, 0);   // bezel
-    box(g, 0.05, 0.06, D * 0.5, '#23262f', wall - 0.08, 0.6, 0); // soundbar
-    const tex = canvasTex(768, 432);
+    const wall = -D / 2, y0 = 0.82;              // the wall is on the -z side of this footprint
+    const frame = box(g, SCREEN_W + 0.12, SCREEN_H + 0.12, 0.06, '#121318', 0, y0 - 0.06, wall + 0.04);
+    frame.material = mat('#121318', { roughness: 0.35, metalness: 0.4 });
+    box(g, SCREEN_W * 0.5, 0.07, 0.09, '#23262f', 0, y0 - 0.2, wall + 0.06);   // soundbar
+    const tex = canvasTex(1024, 576);
     const m = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN_W, SCREEN_H), m);
-    scr.rotation.y = -Math.PI / 2; scr.position.set(wall - 0.084, 0.72 + 2.05 / 2, 0); g.add(scr);
-    const led = new THREE.Mesh(new THREE.CircleGeometry(0.035, 16), new THREE.MeshBasicMaterial({ color: '#3a3f55' }));
-    led.rotation.y = -Math.PI / 2; led.position.set(wall - 0.09, 0.745, D / 2 - 0.12); g.add(led); // red while someone is sharing
-    api.share = { tex, mat: m, mesh: scr, led, video: null, videoTex: null, key: null };
+    scr.position.set(0, y0 + SCREEN_H / 2, wall + 0.075); g.add(scr);
+    // a slim strip under the screen that always shows the timer, even during a share
+    const stripTex = canvasTex(512, 48);
+    const strip = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.15), new THREE.MeshBasicMaterial({ map: stripTex, toneMapped: false }));
+    strip.position.set(0, y0 - 0.13, wall + 0.106); g.add(strip);
+    const led = new THREE.Mesh(new THREE.CircleGeometry(0.025, 16), new THREE.MeshBasicMaterial({ color: '#3a3f55' }));
+    led.position.set(SCREEN_W / 2 - 0.08, y0 - 0.03, wall + 0.075); g.add(led); // red while someone is sharing
+    // a soft glow on the wall around the screen, so it feels lit
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN_W + 1.4, SCREEN_H + 1.0), new THREE.MeshBasicMaterial({ map: haloTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.35, toneMapped: false }));
+    halo.position.set(0, y0 + SCREEN_H / 2, wall + 0.012); halo.raycast = () => {}; g.add(halo);
+    api.share = { tex, mat: m, mesh: scr, led, strip: stripTex, halo: halo.material, video: null, videoTex: null, key: null, stripKey: null };
   },
   speaker(g, W, D) {
     box(g, W, 1.0, D, '#23262f');
@@ -330,31 +312,14 @@ const BUILD = {
   },
 };
 
-function drawPcIdle(c, w, h) {
-  const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#1e2a4a'); g.addColorStop(1, '#3a2a5a');
-  c.fillStyle = g; c.fillRect(0, 0, w, h);
-  c.fillStyle = 'rgba(255,255,255,0.85)'; c.font = '700 26px Cairo, sans-serif'; c.textAlign = 'center'; c.fillText('7EdTech Lab', w / 2, h / 2 + 8, w - 20);
-}
-const CODE = [
-  'import pandas as pd', 'df = pd.read_csv("grades.csv")', 'df.groupby("course").mean()', '', 'def solve(n):', '    dp = [0] * (n + 1)',
-  '    for i in range(2, n + 1):', '        dp[i] = dp[i-1] + dp[i-2]', '    return dp[n]', '', '#include <bits/stdc++.h>', 'int main() {',
-  '  vector<int> v(n);', '  sort(v.begin(), v.end());', '  cout << v[0] << endl;', '}', '', 'model.fit(X_train, y_train)', 'print(model.score(X_test, y_test))',
-];
-const KW = /\b(import|def|for|in|return|int|from|print|range)\b/;
-function drawCode(c, w, h, t) {
-  c.fillStyle = '#0f1320'; c.fillRect(0, 0, w, h);
-  c.fillStyle = '#1b2033'; c.fillRect(0, 0, w, 14);
-  ['#ff5f57', '#febc2e', '#28c840'].forEach((col, i) => { c.fillStyle = col; c.beginPath(); c.arc(8 + i * 10, 7, 3, 0, 7); c.fill(); });
-  c.font = '11px monospace'; c.textAlign = 'left'; c.direction = 'ltr';
-  const start = Math.floor(t / 600) % CODE.length;
-  for (let i = 0; i < 11; i++) {
-    const line = CODE[(start + i) % CODE.length];
-    c.fillStyle = '#4a5270'; c.fillText(String(i + 1).padStart(2), 4, 28 + i * 12);
-    c.fillStyle = KW.test(line) ? '#c792ea' : line.startsWith('#') ? '#f78c6c' : '#a6e3a1';
-    const shown = i === 10 ? line.slice(0, Math.floor((t / 80) % (line.length + 8))) : line;
-    c.fillText(shown, 22, 28 + i * 12);
-  }
-  if (Math.floor(t / 400) % 2) { c.fillStyle = '#fff'; c.fillRect(22 + c.measureText(CODE[(start + 10) % CODE.length].slice(0, Math.floor((t / 80) % 30))).width, 140, 6, 2); }
+let haloCache = null;
+function haloTex() {
+  haloCache ??= canvasTex(256, 160, (c, w, h) => {
+    const g = c.createRadialGradient(w / 2, h / 2, 10, w / 2, h / 2, w / 2);
+    g.addColorStop(0, 'rgba(120,160,255,0.9)'); g.addColorStop(1, 'rgba(120,160,255,0)');
+    c.fillStyle = g; c.fillRect(0, 0, w, h);
+  });
+  return haloCache;
 }
 
 // ---------- block character: Minecraft-style, your photo as the face ----------
@@ -723,6 +688,46 @@ class HumanCharacter extends Character {
   }
 }
 
+// the study room's furniture and the animal characters live in their own files
+const kit = { THREE, mat, box, cyl, canvasTex, rng, S, faceAngle, matCache };
+Object.assign(BUILD, studyBuilders(kit));
+const AnimalCharacter = makeAnimalClass(Character, kit);
+
+// A portrait of an animal for the character pickers, rendered once per look and cached.
+// One small offscreen renderer is shared by all portraits.
+const portraits = new Map();
+let portraitKit = null;
+export function animalPortrait(species, acc = 'none', color = '#5b8def') {
+  const key = `${species}|${acc}|${color}`;
+  if (portraits.has(key)) return portraits.get(key);
+  try {
+    if (!portraitKit) {
+      const canvas = document.createElement('canvas'); canvas.width = canvas.height = 192;
+      const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
+      renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      const scene = new THREE.Scene();
+      scene.add(new THREE.HemisphereLight('#fff4e6', '#6a5a70', 2.2));
+      const sun = new THREE.DirectionalLight('#ffe2b8', 2.2); sun.position.set(1.5, 3, 3); scene.add(sun);
+      const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 20);
+      camera.position.set(0.32, 1.42, 1.35); camera.lookAt(0, 1.24, 0);
+      portraitKit = { canvas, renderer, scene, camera };
+    }
+    const { canvas, renderer, scene, camera } = portraitKit;
+    const ch = new AnimalCharacter(scene, { species, acc });
+    ch.tag.visible = false;
+    ch.applyPose({ color }, 0, 0);
+    ch.root.rotation.y = 0.25;
+    renderer.render(scene, camera);
+    const url = canvas.toDataURL('image/png');
+    ch.dispose(scene);
+    portraits.set(key, url);
+    return url;
+  } catch (err) {
+    console.warn('portrait failed', err);
+    return '';
+  }
+}
+
 let overviewOn = false;
 const logoImg = new Image(); logoImg.src = 'assets/logo.png';
 
@@ -745,9 +750,10 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   scene.background = new THREE.Color('#1a1d2b');
   const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 200);
 
-  // lighting: soft sky light + a sun that casts shadows
-  scene.add(new THREE.HemisphereLight('#ffffff', '#5a5f80', 1.4));
-  const sun = new THREE.DirectionalLight('#fff4e0', 1.9);
+  // lighting: soft sky light + a warm late-afternoon sun that casts shadows
+  const hemi = new THREE.HemisphereLight('#fff3e2', '#4a4560', quality === 'high' ? 1.0 : 1.5);
+  scene.add(hemi);
+  const sun = new THREE.DirectionalLight('#ffe9cc', 2.1);
   const cx = WORLD.w * S / 2, cz = WORLD.h * S / 2;
   sun.position.set(cx - 8, 22, cz + 10); sun.target.position.set(cx, 0, cz);
   sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096);
@@ -755,7 +761,20 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
 
-  const api = { pcs: [], board: null, tv: null, share: null, chairs: new Map() };
+  // soft reflections everywhere: an environment map made from a tiny warm "room"
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const envScene = new THREE.Scene();
+  envScene.add(new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshBasicMaterial({ color: '#3a2c24', side: THREE.BackSide })));
+  for (const [x, y, z, c] of [[0, 4.9, 0, '#fff1d6'], [-4.9, 1, 0, '#4a5a90'], [4.9, 2, 1, '#ffc480']]) {
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(4, 3), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
+    panel.position.set(x, y, z); panel.lookAt(0, 0, 0); envScene.add(panel);
+  }
+  scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+  scene.environmentIntensity = 0.35;
+  envScene.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
+  pmrem.dispose();
+
+  const api = { tv: null, share: null, chairs: new Map() };
   const pickables = [];
 
   // ground under the apartment
@@ -800,14 +819,30 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     const c = new THREE.Mesh(new THREE.PlaneGeometry(r.w * S, r.h * S), ceilMat);
     c.rotation.x = Math.PI / 2; c.position.set((r.x + r.w / 2) * S, WALL_H, (r.y + r.h / 2) * S);
     ceilings.add(c);
+    if (r.id === 'study') continue; // the study has warm lamps instead, see below
     const spots = r.id === 'hall' ? [0.2, 0.5, 0.8].map(k => [r.x + r.w * k, r.y + r.h / 2]) : [[r.x + r.w / 2, r.y + r.h / 2]];
     for (const [x, y] of spots) {
       const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.05, 24), lampMat);
       disc.position.set(x * S, WALL_H - 0.03, y * S); ceilings.add(disc);
       const l = new THREE.PointLight('#fff1d6', quality === 'high' ? 14 : 0, Math.max(r.w, r.h) * S * 0.9, 1.2);
-      l.position.set(x * S, WALL_H - 0.4, y * S); scene.add(l); roomLights.push(l);
+      l.userData.on = 14; l.position.set(x * S, WALL_H - 0.4, y * S); scene.add(l); roomLights.push(l);
     }
   }
+
+  // ---------- the study room: cozy evening light ----------
+  // An invisible lid over the room keeps the sun out (it still casts a shadow),
+  // so the room is lit by its lamps: warm, low and calm.
+  const study = ROOMS.find(r => r.id === 'study');
+  const lid = new THREE.Mesh(new THREE.BoxGeometry(study.w * S + 0.4, 0.05, study.h * S + 0.4), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  lid.position.set((study.x + study.w / 2) * S, WALL_H + 0.08, (study.y + study.h / 2) * S);
+  lid.castShadow = true; lid.raycast = () => {}; scene.add(lid);
+  for (const [x, y, h, i, d] of [[450, 330, 2.3, 12, 10], [120, 330, 1.7, 6, 8], [800, 330, 1.7, 6, 8], [854, 648, 1.7, 4, 6], [450, 90, 2.4, 2.5, 6]]) {
+    const l = new THREE.PointLight(y === 90 ? '#b8c8ff' : '#ffb466', quality === 'high' ? i : 0, d, 1.6);
+    l.userData.on = i; l.position.set(x * S, h, y * S); scene.add(l); roomLights.push(l);
+  }
+  // a soft warm fill so the corners aren't black (stronger in low quality, where the lamps are off)
+  const studyAmbient = new THREE.PointLight('#ffbf80', quality === 'high' ? 2.5 : 6, 10, 1);
+  studyAmbient.position.set(7.5, 2.6, 6); scene.add(studyAmbient);
 
   // marker for where you are walking + outline around the nearby object
   const target = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.26, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8 }));
@@ -821,6 +856,10 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   const camGoal = { yaw: Math.PI, pitch: 0.28, dist: 3.4 };
   const camRay = new THREE.Ray(), hitP = new THREE.Vector3(), tgt = new THREE.Vector3(), dir = new THREE.Vector3();
   const camBoxes = walls.map(w => w.userData.box.clone().expandByScalar(0.18));
+  const studyLook = new THREE.Vector3((study.x + study.w / 2) * S, 0.7, (study.y + study.h * 0.45) * S), studyPos = new THREE.Vector3();
+  const studyCam = { on: false, k: 0, yaw: 0, dist: 9.5, hidden: false };
+  // the study's south wall, which the study view looks over (hidden while in that view)
+  const studyWalls = walls.filter(w => { const b = w.userData.box; return b.min.z > (study.y + study.h) * S - 0.3 && b.max.z < (study.y + study.h) * S + 0.3 && b.max.x <= (study.x + study.w) * S + 0.2; });
   function updateCamera(dt, focus) {
     const ov = cam.overview;
     const k = Math.min(1, dt * 10);
@@ -844,37 +883,26 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     // pull in fast when blocked, ease back out slowly
     cam.cur += (allowed - cam.cur) * Math.min(1, dt * (allowed < cam.cur ? 25 : 4));
     camera.position.copy(tgt).addScaledVector(dir, cam.cur);
+    // study view: a fixed wide shot of the study room from above its south wall,
+    // like looking into a doll's house, so everyone at the desks is in the picture.
+    // It blends in and out smoothly from the normal camera.
+    studyCam.k += ((studyCam.on && !ov ? 1 : 0) - studyCam.k) * Math.min(1, dt * 3);
+    const e = studyCam.k * studyCam.k * (3 - 2 * studyCam.k);
+    if (e > 0.001) {
+      const d = studyCam.dist, a = studyCam.yaw;
+      studyPos.set(studyLook.x + Math.sin(a) * d * 0.82, studyLook.y + d * 0.62, studyLook.z + Math.cos(a) * d * 0.82);
+      camera.position.lerp(studyPos, e);
+      tgt.lerp(studyLook, e);
+    }
     camera.lookAt(tgt);
-    ceilings.visible = !ov;
+    const inStudy = e > 0.5;
+    ceilings.visible = !ov && !inStudy;
+    if (inStudy !== studyCam.hidden) { studyCam.hidden = inStudy; studyWalls.forEach(w => (w.visible = !inStudy)); }
   }
 
   // ---------- live screens ----------
-  let boardText = '', tvKey = '', lastScreens = 0;
+  let tvKey = '', lastScreens = 0;
   function updateScreens(now, live) {
-    if (api.board && live.timerText !== boardText) {
-      boardText = live.timerText;
-      const { ctx: c, canvas: cv } = api.board.userData;
-      c.fillStyle = '#f7f9fc'; c.fillRect(0, 0, cv.width, cv.height);
-      c.fillStyle = live.timerPhase === 'focus' ? '#e85d4a' : live.timerPhase === 'break' ? '#2f9e6e' : '#5b6b8a';
-      c.textAlign = 'center';
-      if (live.timerPhase === 'idle') {
-        // no timer running: show the logo and name (text is fitted so it never gets cut)
-        c.direction = 'ltr';
-        if (logoImg.complete && logoImg.naturalWidth) c.drawImage(logoImg, 40, cv.height / 2 - 70, 140, 140);
-        else logoImg.addEventListener('load', () => (boardText = ''), { once: true });
-        c.font = '800 64px Cairo, sans-serif'; c.fillStyle = '#1f3b8f';
-        c.fillText('7EdTech Lab', 340, cv.height / 2 + 10, cv.width - 210);
-        c.font = '600 26px Cairo, sans-serif'; c.fillStyle = '#9aa3b8'; c.direction = 'rtl';
-        c.fillText('دوس E عشان تبدأ التايمر', 340, cv.height / 2 + 60, cv.width - 210);
-      } else {
-        c.direction = 'rtl';
-        c.font = '800 96px Cairo, sans-serif';
-        c.fillText(boardText, cv.width / 2, cv.height / 2 + 34, cv.width - 40);
-        c.font = '600 28px Cairo, sans-serif'; c.fillStyle = '#9aa3b8';
-        c.fillText(live.timerPhase === 'focus' ? 'مذاكرة 📚' : 'بريك ☕', cv.width / 2, 44);
-      }
-      api.board.needsUpdate = true;
-    }
     if (api.share) updateShareScreen(api.share, live);
     if (now - lastScreens < 70) return; lastScreens = now;
     if (api.tv) {
@@ -898,11 +926,6 @@ export function createScene(canvas, { quality = 'high' } = {}) {
         api.tv.needsUpdate = true;
       }
     }
-    for (const pc of api.pcs) {
-      const busy = live.occupied?.has(pc.seatId);
-      if (busy) { drawCode(pc.tex.userData.ctx, 256, 160, now + pc.phase * 1000); pc.tex.needsUpdate = true; pc.wasBusy = true; }
-      else if (pc.wasBusy) { drawPcIdle(pc.tex.userData.ctx, 256, 160); pc.tex.needsUpdate = true; pc.wasBusy = false; }
-    }
   }
 
   // the wall screen: live video while you watch (or present), otherwise a picture
@@ -920,36 +943,68 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     if (vw && vh) { const a = vw / vh; sh.mesh.scale.set(a > A ? 1 : a / A, a > A ? A / a : 1, 1); }
     else sh.mesh.scale.set(1, 1, 1);
     sh.led.material.color.set(live.shareBy ? '#e85d4a' : '#3a3f55');
+    drawTimerStrip(sh, live);
     if (v) return;
-    const key = `${live.shareBy}|${live.shareShotN}`;
+    const logoReady = logoImg.complete && logoImg.naturalWidth > 0;
+    const key = `${live.shareBy}|${live.shareShotN}|${live.shareBy ? '' : `${live.timerTime}${live.timerPhase}${live.timerPaused}${live.timerRound}`}|${logoReady}`;
     if (key === sh.key) return;
     sh.key = key;
+    if (!logoReady) logoImg.addEventListener('load', () => (sh.key = null), { once: true });
     const { ctx: c, canvas: cv } = sh.tex.userData, w = cv.width, h = cv.height;
     c.fillStyle = '#0d0f14'; c.fillRect(0, 0, w, h);
-    c.textAlign = 'center'; c.direction = 'rtl';
+    c.textAlign = 'center';
     if (!live.shareBy) {
-      const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#1b2140'); g.addColorStop(1, '#0d0f14');
+      // nobody is sharing: the logo, and the shared timer big in the middle
+      const g = c.createRadialGradient(w / 2, h * 0.45, 40, w / 2, h / 2, w * 0.7);
+      g.addColorStop(0, '#1d2650'); g.addColorStop(1, '#090b12');
       c.fillStyle = g; c.fillRect(0, 0, w, h);
-      if (logoImg.complete && logoImg.naturalWidth) c.drawImage(logoImg, w / 2 - 60, 70, 120, 120);
-      else logoImg.addEventListener('load', () => (sh.key = null), { once: true });
-      c.fillStyle = '#fff'; c.font = '800 46px Cairo, sans-serif';
-      c.fillText('🖥️ شاشة العرض', w / 2, 260, w - 60);
-      c.fillStyle = 'rgba(255,255,255,0.55)'; c.font = '600 26px Cairo, sans-serif';
-      c.fillText('دوس «شير سكرين» تحت، وصحابك يشوفوا شاشتك هنا', w / 2, 320, w - 60);
+      const running = live.timerPhase === 'focus' || live.timerPhase === 'break';
+      c.direction = 'ltr';
+      if (running) {
+        if (logoReady) c.drawImage(logoImg, 40, 34, 84, 84);
+        c.fillStyle = '#ffffff'; c.font = '800 40px Cairo, sans-serif'; c.textAlign = 'left';
+        c.fillText('7EdTech Lab', 140, 92);
+        c.textAlign = 'center';
+        const col = live.timerPhase === 'focus' ? '#ff8a6b' : '#5fd69a';
+        c.fillStyle = col; c.font = '800 230px Cairo, sans-serif';
+        c.fillText(live.timerTime || '', w / 2, h / 2 + 110, w - 80);
+        c.direction = 'rtl'; c.font = '700 44px Cairo, sans-serif'; c.fillStyle = 'rgba(255,255,255,0.75)';
+        c.fillText(`${live.timerPhase === 'focus' ? 'وقت المذاكرة' : 'وقت البريك'} · جولة ${live.timerRound}${live.timerPaused ? ' · متوقف' : ''}`, w / 2, h - 50, w - 80);
+      } else {
+        if (logoReady) c.drawImage(logoImg, w / 2 - 110, 60, 220, 220);
+        c.fillStyle = '#ffffff'; c.font = '800 96px Cairo, sans-serif';
+        c.fillText('7EdTech Lab', w / 2, 390, w - 80);
+        c.direction = 'rtl'; c.fillStyle = 'rgba(255,255,255,0.6)'; c.font = '600 36px Cairo, sans-serif';
+        c.fillText('شغّل التايمر وهيظهر هنا للكل · أو اعرض شاشتك', w / 2, 470, w - 80);
+      }
     } else {
       const img = live.shareShot;
       if (img?.naturalWidth) {
         const k = Math.min(w / img.naturalWidth, h / img.naturalHeight), iw = img.naturalWidth * k, ih = img.naturalHeight * k;
         c.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
       }
-      const g = c.createLinearGradient(0, h - 130, 0, h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.85)');
-      c.fillStyle = g; c.fillRect(0, h - 130, w, 130);
-      c.fillStyle = '#e85d4a'; rr(c, w - 130, 20, 110, 40, 20); c.fill();
-      c.fillStyle = '#fff'; c.font = '800 22px Cairo, sans-serif'; c.direction = 'ltr'; c.fillText('● LIVE', w - 75, 48);
-      c.direction = 'rtl'; c.font = '700 32px Cairo, sans-serif';
-      c.fillText(`${live.shareBy.slice(0, 24)} بيعرض شاشته · دوس «اتفرج» 👀`, w / 2, h - 34, w - 40);
+      const g = c.createLinearGradient(0, h - 150, 0, h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.85)');
+      c.fillStyle = g; c.fillRect(0, h - 150, w, 150);
+      c.fillStyle = '#e85d4a'; rr(c, w - 170, 26, 144, 52, 26); c.fill();
+      c.fillStyle = '#fff'; c.font = '800 28px Cairo, sans-serif'; c.direction = 'ltr'; c.fillText('LIVE', w - 98, 62);
+      c.direction = 'rtl'; c.font = '700 40px Cairo, sans-serif';
+      c.fillText(`${live.shareBy.slice(0, 24)} بيعرض شاشته · دوس «اتفرج»`, w / 2, h - 44, w - 60);
     }
     sh.tex.needsUpdate = true;
+  }
+
+  // the strip under the screen: timer and phase, readable even while a share is on
+  function drawTimerStrip(sh, live) {
+    const running = live.timerPhase === 'focus' || live.timerPhase === 'break';
+    const key = running ? live.timerTime + live.timerPhase + live.timerPaused : 'idle';
+    if (key === sh.stripKey) return; sh.stripKey = key;
+    const { ctx: c, canvas: cv } = sh.strip.userData, w = cv.width, h = cv.height;
+    c.fillStyle = '#121318'; c.fillRect(0, 0, w, h);
+    c.textAlign = 'center'; c.direction = 'rtl';
+    c.font = '700 30px Cairo, sans-serif';
+    c.fillStyle = !running ? 'rgba(255,255,255,0.45)' : live.timerPhase === 'focus' ? '#ff8a6b' : '#5fd69a';
+    c.fillText(running ? `${live.timerPhase === 'focus' ? 'مذاكرة' : 'بريك'}${live.timerPaused ? ' (متوقف)' : ''}  ${live.timerTime}` : '7EdTech Lab', w / 2, 35, w - 20);
+    sh.strip.needsUpdate = true;
   }
 
   // chairs swivel with whoever sits on them (e.g. to face the wall screen), and turn back when empty
@@ -958,13 +1013,15 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     chairTurn.clear();
     for (const p of players.values()) {
       const c = p.seat && api.chairs.get(p.seat), ch = c && chars.get(p.id);
-      if (ch) chairTurn.set(p.seat, ch.angle - c.base);
+      if (ch) chairTurn.set(p.seat, c.abs ? ch.angle : ch.angle - c.base);
     }
+    // abs chairs store their real angle (rest = base); the older ones store a turn on top of their model (rest = 0)
     for (const [id, c] of api.chairs) {
       const want = chairTurn.get(id);
       if (want !== undefined) { c.g.rotation.y = Math.atan2(Math.sin(want), Math.cos(want)); continue; }
-      const cur = c.g.rotation.y;
-      if (cur) c.g.rotation.y = Math.abs(cur) < 0.01 ? 0 : cur - cur * Math.min(1, dt * 6);
+      const rest = c.abs ? c.base : 0;
+      const diff = Math.atan2(Math.sin(rest - c.g.rotation.y), Math.cos(rest - c.g.rotation.y));
+      if (diff) c.g.rotation.y = Math.abs(diff) < 0.01 ? rest : c.g.rotation.y + diff * Math.min(1, dt * 6);
     }
   }
 
@@ -994,23 +1051,32 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   return {
     resize,
     pick,
-    get yaw() { return cam.yaw; },
-    rotate(d) { camGoal.yaw += d; },
+    // the direction the camera looks from, for walking with WASD relative to the screen
+    get yaw() { return studyCam.on ? studyCam.yaw : cam.yaw; },
+    rotate(d) { if (studyCam.on) studyCam.yaw = Math.max(-0.7, Math.min(0.7, studyCam.yaw + d * 0.5)); else camGoal.yaw += d; },
     // put the camera behind the character (e.g. after sitting, so you see the desk)
     behind(angle) { let d = angle + Math.PI - camGoal.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camGoal.yaw += d; },
     tilt(d) { camGoal.pitch = Math.max(-0.25, Math.min(1.25, camGoal.pitch + d)); },
-    zoom(f) { camGoal.dist = Math.max(1.4, Math.min(10, camGoal.dist * f)); },
-    toggleOverview() { cam.overview = !cam.overview; return cam.overview; },
+    zoom(f) { if (studyCam.on) studyCam.dist = Math.max(7, Math.min(16, studyCam.dist * f)); else camGoal.dist = Math.max(1.4, Math.min(10, camGoal.dist * f)); },
+    // the wide "everyone at their desks" shot of the study room
+    setStudyView(on) { studyCam.on = !!on; if (on) { studyCam.yaw = 0; cam.overview = false; } return studyCam.on; },
+    get studyView() { return studyCam.on; },
+    toggleOverview() { cam.overview = !cam.overview; if (cam.overview) studyCam.on = false; return cam.overview; },
     get overview() { return cam.overview; },
-    setQuality(q) { quality = q; renderer.shadowMap.enabled = q === 'high'; roomLights.forEach(l => (l.intensity = q === 'high' ? 14 : 0)); scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => (m.needsUpdate = true)); }); resize(); },
+    setQuality(q) { quality = q; renderer.shadowMap.enabled = q === 'high'; roomLights.forEach(l => (l.intensity = q === 'high' ? l.userData.on : 0)); hemi.intensity = q === 'high' ? 1.0 : 1.5; studyAmbient.intensity = q === 'high' ? 2.5 : 6; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => (m.needsUpdate = true)); }); resize(); },
     frame({ players, meId, live, dt, now, focus, hint, pathEnd }) {
       overviewOn = cam.overview;
       for (const [id, ch] of chars) if (!players.has(id)) { ch.dispose(scene); chars.delete(id); }
       for (const p of players.values()) {
         let ch = chars.get(p.id);
-        const kind = p.style === 'block' || !humanBase ? 'block' : 'human';
+        const kind = p.style === 'animal' ? `animal:${p.animal}:${p.acc}` : p.style === 'block' || !humanBase ? 'block' : 'human';
         if (ch && ch.kind !== kind) { ch.dispose(scene); ch = null; }
-        if (!ch) { ch = kind === 'human' ? new HumanCharacter(scene, humanBase) : new Character(scene); ch.kind = kind; chars.set(p.id, ch); }
+        if (!ch) {
+          ch = kind === 'human' ? new HumanCharacter(scene, humanBase)
+            : kind === 'block' ? new Character(scene)
+            : new AnimalCharacter(scene, { species: p.animal, acc: p.acc });
+          ch.kind = kind; chars.set(p.id, ch);
+        }
         if (p.img) ch.setAvatar(p.img);
         ch.setVideo(p.video || null, p.id === meId);
         ch.update(p, dt, now, p.id === meId);
