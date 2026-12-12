@@ -7,6 +7,9 @@
 //  "permission denied" from Firebase itself and sees the setup screen.
 // ============================================================
 import { FIREBASE } from '../js/config.js';
+import { icon, mountSprite } from '../js/icons.js';
+
+mountSprite();
 
 const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
@@ -30,7 +33,7 @@ if ('serviceWorker' in navigator && !EMU) navigator.serviceWorker.register('sw.j
 let installEvt = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('#install-btn').hidden = false; });
 $('#install-btn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('#install-btn').hidden = true; };
-addEventListener('appinstalled', () => { $('#install-btn').hidden = true; toast('اتسطب ✅ هتلاقيه مع التطبيقات'); });
+addEventListener('appinstalled', () => { $('#install-btn').hidden = true; toast(icon('check') + 'اتسطب، هتلاقيه مع التطبيقات'); });
 
 function gate(which, sub) {
   $('#gate').hidden = false; $('#dash').hidden = true;
@@ -70,7 +73,7 @@ $('#google-btn').onclick = async () => {
 document.addEventListener('click', e => {
   if (e.target.closest('[data-signout]')) fb && fb.signOut(auth);
   const c = e.target.closest('[data-copy]');
-  if (c) navigator.clipboard.writeText($(c.dataset.copy).textContent).then(() => toast('اتنسخ 📋')).catch(() => {});
+  if (c) navigator.clipboard.writeText($(c.dataset.copy).textContent).then(() => toast(icon('copy') + 'اتنسخ')).catch(() => {});
 });
 
 // signed in: are we the admin? Firebase answers by allowing or denying the read
@@ -124,10 +127,10 @@ function schedule() { if (!pending) { pending = true; requestAnimationFrame(() =
 setInterval(schedule, 30000); // keep "5 minutes ago" fresh
 
 const EV = {
-  open:   { ico: '👀', text: e => 'فتح الموقع' },
-  join:   { ico: '🚪', text: e => `دخل شقة «${esc(e.roomName || 'شقة')}»` },
-  create: { ico: '🏠', text: e => `عمل شقة جديدة «${esc(e.roomName || 'شقة')}»` },
-  rename: { ico: '✏️', text: e => `غيّر اسم الشقة لـ «${esc(e.roomName || '')}»` },
+  open:   { ico: 'eye',       text: e => 'فتح الموقع' },
+  join:   { ico: 'door-open', text: e => `دخل شقة «${esc(e.roomName || 'شقة')}»` },
+  create: { ico: 'house',     text: e => `عمل شقة جديدة «${esc(e.roomName || 'شقة')}»` },
+  rename: { ico: 'pencil',    text: e => `غيّر اسم الشقة لـ «${esc(e.roomName || '')}»` },
 };
 
 function ago(t) {
@@ -152,9 +155,10 @@ function avatar(uid, name, cls = 'av') {
   const src = safeImg(u.avatar);
   if (src) return `<img class="${cls}" src="${src}" alt="">`;
   const nm = String(u.name || name || '').trim();
-  const ch = !nm || nm === 'زائر جديد' ? '👤' : [...nm][0];
-  return `<span class="${cls}" style="display:grid;place-items:center;background:${esc(/^#[0-9a-f]{3,8}$/i.test(u.color || '') ? u.color : '#3a4160')};font-weight:800">${esc(ch)}</span>`;
+  const ch = !nm || nm === 'زائر جديد' ? icon('user-round') : esc([...nm][0]);
+  return `<span class="${cls}" style="display:grid;place-items:center;background:${esc(/^#[0-9a-f]{3,8}$/i.test(u.color || '') ? u.color : '#3a4160')};font-family:var(--title);color:#fff">${ch}</span>`;
 }
+const evIco = e => `<span class="ev-ico ${EV[e.t] ? e.t : ''}">${icon(EV[e.t]?.ico || 'zap')}</span>`;
 const avWrap = (uid, name) => `<span class="av-wrap ${S.presence[uid] ? 'on' : ''}">${avatar(uid, name)}</span>`;
 const nameOf = uid => S.presence[uid]?.name || S.users[uid]?.name || 'زائر';
 const whereOf = p => (p?.room ? `في شقة «${esc(p.roomName || 'شقة')}»` : 'في الصفحة الرئيسية');
@@ -191,7 +195,7 @@ function render() {
     <button class="item" data-user="${esc(uid)}">${avWrap(uid, p.name)}
       <span class="meta"><b dir="auto">${esc(p.name)}</b><small>${whereOf(p)}</small></span>
       <time title="فاتح من">${p.since ? dur(p.since) : ''}</time></button>`).join('')
-    : '<div class="empty">مفيش حد فاتح الموقع دلوقتي 😴<br>أول ما حد يدخل هيظهر هنا على طول</div>';
+    : `<div class="empty">${icon('moon')}مفيش حد فاتح الموقع دلوقتي<br>أول ما حد يدخل هيظهر هنا على طول</div>`;
 
   $('#today').innerHTML = `<span>النهارده: <b>${fmt(Object.keys(today.users || {}).length)}</b> مستخدم</span><span><b>${fmt(today.visits)}</b> زيارة</span><span><b>${fmt(Object.keys(today.rooms || {}).length)}</b> شقة اشتغلت</span>`;
   drawChart();
@@ -221,7 +225,7 @@ function drawChart() {
   const slot = (W - pad.l - pad.r) / days.length, bw = Math.min(28, slot * 0.62);
   const y = v => pad.t + (H - pad.t - pad.b) * (1 - v / top);
   let g = '<g class="grid">';
-  for (let v = 0; v <= top; v += step) g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${pad.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
+  for (let v = 0; v <= top; v += step) g += `<line class="${v ? '' : 'base'}" x1="${pad.l}" x2="${W - pad.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${pad.l - 6}" y="${y(v) + 4}" text-anchor="end">${v}</text>`;
   g += '</g>';
   let bars = '';
   days.forEach((d, i) => {
@@ -272,10 +276,10 @@ function renderTab() {
   if (tab === 'activity') {
     const list = S.events.filter(e => match(nameOf(e.uid), e.name, e.roomName));
     $('#tab-activity').innerHTML = list.length ? list.slice(0, 200).map(e => `
-      <button class="item" data-user="${esc(e.uid)}"><span class="ev-ico">${EV[e.t]?.ico || '•'}</span>${avWrap(e.uid, e.name)}
+      <button class="item" data-user="${esc(e.uid)}">${evIco(e)}${avWrap(e.uid, e.name)}
         <span class="meta"><b dir="auto">${esc(S.users[e.uid]?.name || e.name)}</b><small>${EV[e.t]?.text(e) || esc(e.t)}</small></span>
         <time title="${esc(dateStr(e.at))}">${ago(e.at)}</time></button>`).join('')
-      : '<div class="empty">لسه مفيش نشاط</div>';
+      : `<div class="empty">${icon('zap')}لسه مفيش نشاط</div>`;
   } else if (tab === 'users') {
     const roomCount = {};
     for (const r of Object.values(S.rooms)) for (const uid of Object.keys(r.members || {})) roomCount[uid] = (roomCount[uid] || 0) + 1;
@@ -285,7 +289,7 @@ function renderTab() {
       <tr data-user="${esc(u.uid)}"><td><span class="who">${avWrap(u.uid, u.name)}<b dir="auto">${esc(u.name)}</b></span></td>
         <td>${u.on ? `<span class="tag on">${S.presence[u.uid].room ? 'جوه شقة' : 'أونلاين'}</span>` : '<span class="tag">أوفلاين</span>'}</td>
         <td title="${esc(dateStr(u.last))}">${u.on ? 'دلوقتي' : ago(u.last)}</td><td>${dateStr(u.first, false)}</td>
-        <td class="num">${fmt(u.visits)}</td><td class="num">${fmt(u.rooms)}</td><td>${esc(u.device || '—')}</td></tr>`)) : '<div class="empty">مفيش مستخدمين لسه</div>';
+        <td class="num">${fmt(u.visits)}</td><td class="num">${fmt(u.rooms)}</td><td>${esc(u.device || '—')}</td></tr>`)) : `<div class="empty">${icon('users')}مفيش مستخدمين لسه</div>`;
   } else {
     const active = {};
     for (const p of Object.values(S.presence)) if (p.room) active[p.room] = (active[p.room] || 0) + 1;
@@ -293,9 +297,9 @@ function renderTab() {
     sortRows(rows, sortBy.rooms);
     $('#tab-rooms').innerHTML = rows.length ? table('rooms', [['name', 'الشقة'], ['on', 'جواها دلوقتي'], ['members', 'دخلها'], ['visits', 'زيارات'], ['byName', 'عملها'], ['created', 'اتعملت'], ['last', 'آخر نشاط']], rows.map(r => `
       <tr data-room="${esc(r.id)}"><td><b dir="auto">${esc(r.name || 'شقة')}</b></td>
-        <td>${r.on ? `<span class="tag on">${fmt(r.on)} 🟢</span>` : '<span class="tag">فاضية</span>'}</td>
+        <td>${r.on ? `<span class="tag on">${icon('users')}${fmt(r.on)}</span>` : '<span class="tag">فاضية</span>'}</td>
         <td class="num">${fmt(r.members)}</td><td class="num">${fmt(r.visits)}</td><td dir="auto">${esc(r.byName || '—')}</td>
-        <td>${r.created ? dateStr(r.created, false) : '<span class="muted">قبل التتبع</span>'}</td><td title="${esc(dateStr(r.last))}">${r.on ? 'دلوقتي' : ago(r.last)}</td></tr>`)) : '<div class="empty">مفيش شقق لسه</div>';
+        <td>${r.created ? dateStr(r.created, false) : '<span class="muted">قبل التتبع</span>'}</td><td title="${esc(dateStr(r.last))}">${r.on ? 'دلوقتي' : ago(r.last)}</td></tr>`)) : `<div class="empty">${icon('house')}مفيش شقق لسه</div>`;
   }
 }
 function sortRows(rows, key) {
@@ -327,17 +331,17 @@ function showUser(uid) {
   const evs = S.events.filter(e => e.uid === uid).slice(0, 30);
   openDrawer(`
     <div class="d-head">${avatar(uid, u.name)}<h3 dir="auto">${esc(nameOf(uid))}</h3>
-      ${p ? `<span class="tag on">🟢 ${whereOf(p)} · بقاله ${dur(p.since || now())}</span>` : `<span class="tag">آخر ظهور ${ago(u.last)}</span>`}</div>
+      ${p ? `<span class="tag on">${icon('wifi')}${whereOf(p)} · بقاله ${dur(p.since || now())}</span>` : `<span class="tag">آخر ظهور ${ago(u.last)}</span>`}</div>
     <div class="facts">
       ${fact('أول مرة دخل', dateStr(u.first))}${fact('آخر مرة', dateStr(u.last))}
       ${fact('عدد الزيارات', fmt(u.visits))}${fact('الجهاز', esc(u.device || '—'))}
       ${fact('Friend ID', `<span dir="ltr">${esc(u.friendId || '—')}</span>`)}${fact('شقق دخلها', fmt(rooms.length))}
     </div>
-    <h4>🏠 الشقق اللي دخلها</h4>
-    <div class="list">${rooms.length ? rooms.map(([id, r]) => `<button class="item" data-room="${esc(id)}"><span class="ev-ico">🏠</span>
+    <h4>${icon('house')}الشقق اللي دخلها</h4>
+    <div class="list">${rooms.length ? rooms.map(([id, r]) => `<button class="item" data-room="${esc(id)}"><span class="ev-ico create">${icon('house')}</span>
       <span class="meta"><b dir="auto">${esc(r.name || 'شقة')}</b><small>${fmt(r.members[uid].visits)} مرة${r.by === uid ? ' · هو اللي عملها' : ''}</small></span><time>${ago(r.members[uid].last)}</time></button>`).join('') : '<div class="empty">لسه مدخلش أي شقة</div>'}</div>
-    <h4>⚡ آخر نشاط</h4>
-    <div class="list">${evs.length ? evs.map(e => `<div class="item"><span class="ev-ico">${EV[e.t]?.ico || '•'}</span><span class="meta"><small>${EV[e.t]?.text(e) || esc(e.t)}</small></span><time title="${esc(dateStr(e.at))}">${ago(e.at)}</time></div>`).join('') : '<div class="empty">—</div>'}</div>`);
+    <h4>${icon('zap')}آخر نشاط</h4>
+    <div class="list">${evs.length ? evs.map(e => `<div class="item">${evIco(e)}<span class="meta"><small>${EV[e.t]?.text(e) || esc(e.t)}</small></span><time title="${esc(dateStr(e.at))}">${ago(e.at)}</time></div>`).join('') : '<div class="empty">—</div>'}</div>`);
 }
 
 function showRoom(id) {
@@ -345,15 +349,15 @@ function showRoom(id) {
   const inside = Object.entries(S.presence).filter(([, p]) => p.room === id);
   const members = Object.entries(r.members || {}).sort((a, b) => !!S.presence[b[0]] - !!S.presence[a[0]] || (b[1].last || 0) - (a[1].last || 0));
   openDrawer(`
-    <div class="d-head"><span class="big-ico">🏠</span><h3 dir="auto">${esc(r.name || 'شقة')}</h3>
-      ${inside.length ? `<span class="tag on">🟢 جواها ${fmt(inside.length)} دلوقتي</span>` : `<span class="tag">فاضية · آخر نشاط ${ago(r.last)}</span>`}</div>
+    <div class="d-head"><span class="big-ico">${icon('house')}</span><h3 dir="auto">${esc(r.name || 'شقة')}</h3>
+      ${inside.length ? `<span class="tag on">${icon('users')}جواها ${fmt(inside.length)} دلوقتي</span>` : `<span class="tag">فاضية · آخر نشاط ${ago(r.last)}</span>`}</div>
     <div class="facts">
       ${fact('اتعملت', r.created ? dateStr(r.created) : 'قبل التتبع')}${fact('عملها', r.by ? `<a href="#" data-user="${esc(r.by)}" style="color:var(--primary2)">${esc(r.byName || nameOf(r.by))}</a>` : esc(r.byName || '—'))}
       ${fact('زيارات', fmt(r.visits))}${fact('دخلها', `${fmt(members.length)} شخص`)}
     </div>
-    <h4>👥 الناس اللي دخلوها</h4>
+    <h4>${icon('users')}الناس اللي دخلوها</h4>
     <div class="list">${members.length ? members.map(([uid, m]) => `<button class="item" data-user="${esc(uid)}">${avWrap(uid, m.name)}
-      <span class="meta"><b dir="auto">${esc(m.name)}</b><small>${S.presence[uid]?.room === id ? '🟢 جوه دلوقتي' : `${fmt(m.visits)} مرة`}</small></span><time>${S.presence[uid]?.room === id ? '' : ago(m.last)}</time></button>`).join('') : '<div class="empty">—</div>'}</div>`);
+      <span class="meta"><b dir="auto">${esc(m.name)}</b><small>${S.presence[uid]?.room === id ? 'جوه دلوقتي' : `${fmt(m.visits)} مرة`}</small></span><time>${S.presence[uid]?.room === id ? '' : ago(m.last)}</time></button>`).join('') : '<div class="empty">—</div>'}</div>`);
 }
 document.addEventListener('click', e => { if (e.target.closest('a[data-user]')) e.preventDefault(); }, true);
 
@@ -365,18 +369,18 @@ function toast(text) {
   setTimeout(() => t.remove(), 4500);
 }
 const notifyOn = () => localStorage.getItem('admin:notify') === '1' && 'Notification' in window && Notification.permission === 'granted';
-const syncNotifyBtn = () => $('#notify-btn').classList.toggle('on', notifyOn());
+const syncNotifyBtn = () => { const on = notifyOn(); $('#notify-btn').classList.toggle('on', on); $('#notify-btn').innerHTML = icon(on ? 'bell' : 'bell-off'); };
 syncNotifyBtn();
 $('#notify-btn').onclick = async () => {
   if (!('Notification' in window)) return toast('المتصفح ده مش بيدعم الإشعارات');
-  if (notifyOn()) { localStorage.setItem('admin:notify', '0'); toast('🔕 الإشعارات اتقفلت'); }
-  else if ((await Notification.requestPermission()) === 'granted') { localStorage.setItem('admin:notify', '1'); toast('🔔 هبلغك لما حد يدخل (واللوحة مفتوحة)'); }
+  if (notifyOn()) { localStorage.setItem('admin:notify', '0'); toast(icon('bell-off') + 'الإشعارات اتقفلت'); }
+  else if ((await Notification.requestPermission()) === 'granted') { localStorage.setItem('admin:notify', '1'); toast(icon('bell') + 'هبلغك لما حد يدخل (واللوحة مفتوحة)'); }
   else toast('لازم تسمح بالإشعارات من إعدادات المتصفح');
   syncNotifyBtn();
 };
 function announce(e) {
   if (now() - (e.at || 0) > 120000) return; // old event that just arrived late
-  const text = `${EV[e.t]?.ico || ''} <b>${esc(e.name)}</b> ${EV[e.t]?.text(e) || ''}`;
+  const text = `${icon(EV[e.t]?.ico || 'zap')}<span><b>${esc(e.name)}</b> ${EV[e.t]?.text(e) || ''}</span>`;
   toast(text);
   if (notifyOn() && document.hidden) {
     try { new Notification('7EdTech Admin', { body: `${e.name} ${(EV[e.t]?.text(e) || '').replace(/&[^;]+;|<[^>]+>/g, '')}`, icon: 'icon-192.png', tag: e.id }); } catch {}
