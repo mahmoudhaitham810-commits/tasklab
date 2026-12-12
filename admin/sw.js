@@ -1,8 +1,8 @@
 // 7EdTech Admin service worker: makes the dashboard installable and lets the
 // page itself open offline. Data always comes live from Firebase, never cache.
-const CACHE = 'admin-v2';
+const CACHE = 'admin-v3';
 const SHELL = ['./', 'index.html', 'admin.css', 'admin.js', 'rules.json', 'manifest.webmanifest', 'icon-192.png',
-  '../js/config.js', '../js/vendor/firebase.js', '../assets/logo.png'];
+  '../js/config.js', '../js/icons.js', '../js/vendor/firebase.js', '../assets/logo.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));

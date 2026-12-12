@@ -6,7 +6,7 @@ It runs entirely in the browser. There is no backend, no database and no account
 
 **Live:** https://mahmoudhaitham810-commits.github.io/tasklab/
 
-![Walking through the house](docs/screenshots/house.png)
+![Three friends studying in the study room with a shared Pomodoro on the whiteboard](docs/screenshots/study.png)
 
 ## Features
 
@@ -18,6 +18,7 @@ It runs entirely in the browser. There is no backend, no database and no account
 - **Voice and video.** Optional mic and camera. By default you only hear people in the same room.
 - **Watch party.** Play a YouTube video and it plays in sync for everyone. Sit on the sofa and it goes big.
 - **Screen sharing.** A big screen on the study room wall. Press *Share screen* and your screen shows up on it, like in a Zoom meeting. You stand next to the screen and can switch to any other tab or app while it keeps sharing. Everyone else gets a live preview card; pressing *Watch* swivels their study chair to face the wall and opens the video, which can go full screen. Your mic works as usual, and the presenter and the people watching always hear each other, even from another room.
+- **Game-style interface.** The title screen shows your character and your apartments like save slots. Panels are solid with outlined edges and chunky buttons, with one outline icon set throughout. The interface is in Arabic.
 - **Break room games:** tic-tac-toe and a reaction-speed game.
 - **Chat**, emoji reactions and join notifications.
 - **Invite links.** Create an apartment, share the link, and friends can join at any time. Your apartments are listed in a sidebar so you can switch between them.
@@ -27,9 +28,14 @@ It runs entirely in the browser. There is no backend, no database and no account
 
 | | |
 |---|---|
-| ![Studying at the desks](docs/screenshots/study.png) | ![Kitchen and dining table](docs/screenshots/kitchen.png) |
-| ![Whole house from above](docs/screenshots/overview.png) | ![Lobby with saved apartments](docs/screenshots/lobby.png) |
-| ![Friends list with online status](docs/screenshots/friends.png) | ![A friend summoning you to their apartment](docs/screenshots/summon.png) |
+| ![Title screen with your character and saved apartments](docs/screenshots/lobby.png) | ![Everyone's task lists and progress](docs/screenshots/tasks.png) |
+| ![Someone presenting on the study room wall screen](docs/screenshots/screen-share.png) | ![Watching a shared screen next to the 3D room](docs/screenshots/watching.png) |
+| ![Walking through the house](docs/screenshots/house.png) | ![Kitchen and dining table](docs/screenshots/kitchen.png) |
+| ![Whole house from above](docs/screenshots/overview.png) | ![Friends list with online status](docs/screenshots/friends.png) |
+
+On a phone: the title screen, sitting at a desk with the joystick, and the Add to Home Screen steps on iPhone.
+
+![7EdTech Lab on a phone](docs/screenshots/mobile.png)
 
 ## Controls
 
@@ -68,7 +74,11 @@ It runs entirely in the browser. There is no backend, no database and no account
 
 ## Admin dashboard
 
-`admin/` (open `/admin/` on the site) shows total users, users online now, total apartments, apartments active now, a 14-day chart, a live activity feed, and searchable user and apartment lists with details. It can be installed from the browser menu ("Install app" / "Add to Home screen").
+![Admin dashboard](docs/screenshots/admin.png)
+
+`admin/` (open `/admin/` on the site) uses the same look as the app and shows total users, users online now, total apartments, apartments active now, a 14-day chart, a live activity feed, and searchable user and apartment lists with details. It can be installed from the browser menu ("Install app" / "Add to Home screen"), and it works on a phone too.
+
+<img src="docs/screenshots/admin-mobile.png" alt="Admin dashboard on a phone" width="300">
 
 Setup, once:
 
