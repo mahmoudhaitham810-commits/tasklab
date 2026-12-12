@@ -15,11 +15,11 @@ export const APP_NAME = '7EdTech Lab';
 // who is online). Leave databaseURL empty to turn tracking off completely.
 // These values are not secrets: access is controlled by admin/rules.json.
 export const FIREBASE = {
-  apiKey: '',
-  authDomain: '',
-  databaseURL: '',
-  projectId: '',
-  appId: '',
+  apiKey: 'AIzaSyA7B0M-wjTIVJGYcRpW7oUInwpMGAtrgz0',
+  authDomain: 'edtech-lab-ae623.firebaseapp.com',
+  databaseURL: 'https://edtech-lab-ae623-default-rtdb.europe-west1.firebasedatabase.app',
+  projectId: 'edtech-lab-ae623',
+  appId: '1:547885011351:web:2cf1e5fda1f0c52de5f4d2',
 };
 
 export const WORLD = { w: 2400, h: 1600 };
