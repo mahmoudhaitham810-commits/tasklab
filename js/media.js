@@ -4,7 +4,7 @@
 // ============================================================
 import { settings } from './store.js';
 
-export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking }) {
+export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking, onScreen }) {
   const { room } = net;
   let micStream = null, camStream = null, micOn = false;
   const remoteAudio = new Map(); // userId -> <audio>
@@ -24,6 +24,8 @@ export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking }) {
 
   room.onPeerStream((stream, { userId, metadata }) => {
     const kind = metadata?.kind;
+    // a shared screen has its own player (screenshare.js); without this it would be treated as a mic
+    if (kind === 'screen') { onScreen?.(userId, stream); return; }
     if (kind === 'cam') {
       const v = document.createElement('video');
       v.muted = true; v.playsInline = true; v.autoplay = true; v.srcObject = stream;
@@ -103,10 +105,11 @@ export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking }) {
       return true;
     }),
 
-    // per-room volume: in "same room" mode you only hear people next to you
-    updateVolumes(myRoom, roomOf) {
+    // per-room volume: in "same room" mode you only hear people next to you.
+    // `always` = people you hear at full volume wherever they are (a screen share you are in).
+    updateVolumes(myRoom, roomOf, always) {
       for (const [id, a] of remoteAudio) {
-        const same = roomOf(id) === myRoom;
+        const same = roomOf(id) === myRoom || !!always?.has(id);
         a.volume = settings.hearMode === 'all' ? (same ? 1 : 0.55) : (same ? 1 : 0);
       }
     },

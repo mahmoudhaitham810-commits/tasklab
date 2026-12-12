@@ -80,7 +80,9 @@ export const FURNITURE = [
   { type: 'bookshelf', x: 640, y: 18, w: 220, h: 40, solid: true },
   pc(130), pc(280), pc(430),
   desk(280, 200), desk(580, 200), desk(280, 440), desk(580, 440),
-  plant(24, 650), plant(840, 650),
+  plant(24, 650), plant(846, 232),
+  // big wall screen for screen sharing, on the wall shared with the living room
+  { type: 'sharescreen', x: 868, y: 470, w: 24, h: 220, solid: true, hotspot: 'share', label: 'شاشة العرض' },
   // ---- living room
   { type: 'rug', x: 1070, y: 150, w: 460, h: 400 },
   { type: 'tv', x: 1150, y: 18, w: 300, h: 30, solid: true, hotspot: 'screen', label: 'الشاشة' },
@@ -135,9 +137,17 @@ export const FURNITURE = [
 export const SEATS = [];
 FURNITURE.forEach((f, fi) => (f.seats || []).forEach((s, si) => { s.id = `${f.type}${fi}-${si}`; s.furniture = f; SEATS.push(s); }));
 
+// Where the person sharing their screen stands, next to the wall screen, facing the room.
+// It is not in the screen's seats list, so nobody can "sit" here by clicking the screen:
+// you only get here by starting a share. pose null = standing.
+export const SHARE_SCREEN = FURNITURE.find(f => f.type === 'sharescreen');
+export const SCREEN_CENTER = { x: SHARE_SCREEN.x + SHARE_SCREEN.w, y: SHARE_SCREEN.y + SHARE_SCREEN.h / 2 };
+export const PRESENTER_SPOT = { id: 'present', x: 846, y: 450, face: 'w', pose: null, exit: { x: 846, y: 450 }, furniture: SHARE_SCREEN };
+SEATS.push(PRESENTER_SPOT);
+
 export const SPAWN = { x: 1200, y: 810 };
 
-export const HOTSPOT_LABELS = { timer: 'تايمر المذاكرة', tasks: 'التاسكات', screen: 'الشاشة', games: 'الألعاب' };
+export const HOTSPOT_LABELS = { timer: 'تايمر المذاكرة', tasks: 'التاسكات', screen: 'الشاشة', games: 'الألعاب', share: 'شاشة العرض' };
 
 export const ROOM_STATUS = {
   study: '📚 بيذاكر', living: '🛋️ في الليفينج', kitchen: '🍽️ في المطبخ', hall: '🚶 ماشي',

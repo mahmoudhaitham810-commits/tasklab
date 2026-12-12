@@ -120,10 +120,33 @@
       <div class="vwin-body"><div id="yt-frame"></div></div>
     </div>
 
+    <!-- screen share: preview card for people who are not watching yet -->
+    <div id="share-card" class="share-card glass" hidden>
+      <button class="sc-x" title="اقفل">✕</button>
+      <div class="sc-thumb"><img alt="" hidden><span class="sc-wait">🖥️</span><span class="sc-live">● LIVE</span></div>
+      <div class="sc-text"><b></b><small>دوس واتفرج، وكرسيك هيلف ناحية الشاشة</small></div>
+      <button class="btn primary sc-watch">👀 اتفرج</button>
+    </div>
+
+    <!-- screen share: the viewer window (side / big / fullscreen) -->
+    <div id="screen-win" class="vwin swin glass" data-mode="side" hidden>
+      <header class="vwin-head">
+        <span id="swin-title">🖥️</span>
+        <div class="vwin-btns">
+          <button data-s="mute" title="صوت العرض">🔊</button>
+          <button data-s="theater" title="شاشة كبيرة">⤢</button>
+          <button data-s="fs" title="فول سكرين (دبل كليك)">⛶</button>
+          <button data-s="close" title="بطّل تتفرج">✕</button>
+        </div>
+      </header>
+      <div class="vwin-body"><video playsinline autoplay></video><div class="swin-wait">⏳ الشاشة جاية...</div></div>
+    </div>
+
     <!-- bottom bar -->
     <nav class="bottom-bar glass">
       <button id="mic-btn" class="ctrl off" title="المايك (M)"><span>🎙️</span><small>المايك</small></button>
       <button id="cam-btn" class="ctrl off" title="الكاميرا (C)"><span>📷</span><small>الكاميرا</small></button>
+      <button id="share-btn" class="ctrl" title="شير سكرين على شاشة أوضة المذاكرة"><span>🖥️</span><small>شير سكرين</small></button>
       <div class="sep"></div>
       <div class="pop-wrap">
         <button class="ctrl" id="emoji-btn"><span>😀</span><small>رياكشن</small></button>
