@@ -10,6 +10,7 @@ import { GLTFLoader, cloneSkinned } from './vendor/three-addons.js';
 import { WORLD, ROOMS, WALLS, FURNITURE, PX_PER_M, WALL_H } from './config.js';
 
 const S = 1 / PX_PER_M;               // pixels -> meters
+const SCREEN_W = 3.5, SCREEN_H = SCREEN_W * 9 / 16; // the wall screen for screen sharing, in meters
 const FACE = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 };
 export const faceAngle = f => FACE[f] ?? 0;
 
@@ -122,15 +123,17 @@ const BUILD = {
     scr.rotation.y = Math.PI / 2; scr.position.set(-0.09, 1.13, 0); g.add(scr);
     box(g, 0.16, 0.02, 0.5, '#d7dce5', 0.12, 0.77, 0);                 // keyboard
     box(g, 0.08, 0.02, 0.06, '#d7dce5', 0.14, 0.77, 0.34);             // mouse
-    // gaming chair
+    // gaming chair, in its own group so it can swivel towards the wall screen
     const seat = f.seats[0];
-    const cx = seat.x * S - (f.x + f.w / 2) * S, cz = 0;
-    box(g, 0.5, 0.08, 0.5, '#e85d4a', cx, 0.42, cz);
-    box(g, 0.08, 0.8, 0.5, '#e85d4a', cx + 0.24, 0.5, cz);
-    cyl(g, 0.03, 0.03, 0.42, '#2b2f3a', cx, 0, cz);
+    const chair = new THREE.Group();
+    chair.position.set(seat.x * S - (f.x + f.w / 2) * S, 0, 0); g.add(chair);
+    box(chair, 0.5, 0.08, 0.5, '#e85d4a', 0, 0.42, 0);
+    box(chair, 0.08, 0.8, 0.5, '#e85d4a', 0.24, 0.5, 0);
+    cyl(chair, 0.03, 0.03, 0.42, '#2b2f3a', 0, 0, 0);
+    api.chairs.set(seat.id, { g: chair, base: faceAngle(seat.face) });
     api.pcs.push({ seatId: seat.id, tex, phase: Math.random() * 100 });
   },
-  desk(g, W, D) {
+  desk(g, W, D, f, api) {
     box(g, W, 0.06, D, '#946645', 0, 0.72);
     for (const [x, z] of [[-W / 2 + 0.08, -D / 2 + 0.08], [W / 2 - 0.08, -D / 2 + 0.08], [-W / 2 + 0.08, D / 2 - 0.08], [W / 2 - 0.08, D / 2 - 0.08]]) box(g, 0.07, 0.72, 0.07, '#6b4a33', x, 0, z);
     for (const sx of [-W / 4, W / 4]) {
@@ -141,11 +144,14 @@ const BUILD = {
       const glow = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.26), mat('#7fd0ff', { emissive: '#4aa8e8', emissiveIntensity: 0.8 }));
       glow.position.set(sx, 0.96, -0.115); glow.rotation.x = -0.25; g.add(glow);
       box(g, 0.24, 0.02, 0.3, '#f7f1e3', sx + 0.42, 0.78, 0.02);       // notebook
-      // chair
-      const cz = D / 2 + 24 * S;
-      box(g, 0.46, 0.07, 0.44, '#3a3f55', sx, 0.42, cz);
-      box(g, 0.46, 0.5, 0.07, '#4a5170', sx, 0.49, cz + 0.2);
-      cyl(g, 0.03, 0.03, 0.42, '#2b2f3a', sx, 0, cz);
+      // chair, in its own group so it can swivel towards the wall screen
+      const chair = new THREE.Group();
+      chair.position.set(sx, 0, D / 2 + 24 * S); g.add(chair);
+      box(chair, 0.46, 0.07, 0.44, '#3a3f55', 0, 0.42, 0);
+      box(chair, 0.46, 0.5, 0.07, '#4a5170', 0, 0.49, 0.2);
+      cyl(chair, 0.03, 0.03, 0.42, '#2b2f3a', 0, 0, 0);
+      const seat = f.seats?.find(st => Math.abs((st.x - (f.x + f.w / 2)) * S - sx) < 0.05);
+      if (seat) api.chairs.set(seat.id, { g: chair, base: faceAngle(seat.face) });
     }
     // desk lamp
     cyl(g, 0.08, 0.1, 0.03, '#2b2f3a', 0, 0.78, -0.2); cyl(g, 0.015, 0.015, 0.35, '#2b2f3a', 0, 0.8, -0.2);
@@ -177,6 +183,20 @@ const BUILD = {
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(W * 0.82, 1.2), new THREE.MeshBasicMaterial({ map: tex }));
     scr.position.set(0, 1.4, -D / 2 + 0.105); g.add(scr);
     api.tv = tex;
+  },
+  // big screen on the study room's east wall, facing west into the room.
+  // It shows a live screen share, a preview picture, or an idle card.
+  sharescreen(g, W, D, f, api) {
+    const wall = W / 2;                          // the wall is on the +x side of this footprint
+    box(g, 0.06, 2.05, D, '#0d0f14', wall - 0.05, 0.72, 0);   // bezel
+    box(g, 0.05, 0.06, D * 0.5, '#23262f', wall - 0.08, 0.6, 0); // soundbar
+    const tex = canvasTex(768, 432);
+    const m = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
+    const scr = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN_W, SCREEN_H), m);
+    scr.rotation.y = -Math.PI / 2; scr.position.set(wall - 0.084, 0.72 + 2.05 / 2, 0); g.add(scr);
+    const led = new THREE.Mesh(new THREE.CircleGeometry(0.035, 16), new THREE.MeshBasicMaterial({ color: '#3a3f55' }));
+    led.rotation.y = -Math.PI / 2; led.position.set(wall - 0.09, 0.745, D / 2 - 0.12); g.add(led); // red while someone is sharing
+    api.share = { tex, mat: m, mesh: scr, led, video: null, videoTex: null, key: null };
   },
   speaker(g, W, D) {
     box(g, W, 1.0, D, '#23262f');
@@ -734,7 +754,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   sun.shadow.bias = -0.0005; sun.shadow.normalBias = 0.02;
   scene.add(sun, sun.target);
 
-  const api = { pcs: [], board: null, tv: null };
+  const api = { pcs: [], board: null, tv: null, share: null, chairs: new Map() };
   const pickables = [];
 
   // ground under the apartment
@@ -854,6 +874,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
       }
       api.board.needsUpdate = true;
     }
+    if (api.share) updateShareScreen(api.share, live);
     if (now - lastScreens < 70) return; lastScreens = now;
     if (api.tv) {
       const key = live.musicOn ? 'on' : 'off:' + (live.musicTitle || '');
@@ -880,6 +901,69 @@ export function createScene(canvas, { quality = 'high' } = {}) {
       const busy = live.occupied?.has(pc.seatId);
       if (busy) { drawCode(pc.tex.userData.ctx, 256, 160, now + pc.phase * 1000); pc.tex.needsUpdate = true; pc.wasBusy = true; }
       else if (pc.wasBusy) { drawPcIdle(pc.tex.userData.ctx, 256, 160); pc.tex.needsUpdate = true; pc.wasBusy = false; }
+    }
+  }
+
+  // the wall screen: live video while you watch (or present), otherwise a picture
+  function updateShareScreen(sh, live) {
+    const v = live.shareVideo || null;
+    if (v !== sh.video) {
+      sh.video = v;
+      sh.videoTex?.dispose(); sh.videoTex = null;
+      if (v) { sh.videoTex = new THREE.VideoTexture(v); sh.videoTex.colorSpace = THREE.SRGBColorSpace; }
+      sh.mat.map = sh.videoTex || sh.tex; sh.mat.needsUpdate = true;
+      sh.key = null;
+    }
+    // keep the picture's shape: shrink the screen instead of stretching a tall window
+    const vw = v?.videoWidth, vh = v?.videoHeight, A = SCREEN_W / SCREEN_H;
+    if (vw && vh) { const a = vw / vh; sh.mesh.scale.set(a > A ? 1 : a / A, a > A ? A / a : 1, 1); }
+    else sh.mesh.scale.set(1, 1, 1);
+    sh.led.material.color.set(live.shareBy ? '#e85d4a' : '#3a3f55');
+    if (v) return;
+    const key = `${live.shareBy}|${live.shareShotN}`;
+    if (key === sh.key) return;
+    sh.key = key;
+    const { ctx: c, canvas: cv } = sh.tex.userData, w = cv.width, h = cv.height;
+    c.fillStyle = '#0d0f14'; c.fillRect(0, 0, w, h);
+    c.textAlign = 'center'; c.direction = 'rtl';
+    if (!live.shareBy) {
+      const g = c.createLinearGradient(0, 0, w, h); g.addColorStop(0, '#1b2140'); g.addColorStop(1, '#0d0f14');
+      c.fillStyle = g; c.fillRect(0, 0, w, h);
+      if (logoImg.complete && logoImg.naturalWidth) c.drawImage(logoImg, w / 2 - 60, 70, 120, 120);
+      else logoImg.addEventListener('load', () => (sh.key = null), { once: true });
+      c.fillStyle = '#fff'; c.font = '800 46px Cairo, sans-serif';
+      c.fillText('🖥️ شاشة العرض', w / 2, 260, w - 60);
+      c.fillStyle = 'rgba(255,255,255,0.55)'; c.font = '600 26px Cairo, sans-serif';
+      c.fillText('دوس «شير سكرين» تحت، وصحابك يشوفوا شاشتك هنا', w / 2, 320, w - 60);
+    } else {
+      const img = live.shareShot;
+      if (img?.naturalWidth) {
+        const k = Math.min(w / img.naturalWidth, h / img.naturalHeight), iw = img.naturalWidth * k, ih = img.naturalHeight * k;
+        c.drawImage(img, (w - iw) / 2, (h - ih) / 2, iw, ih);
+      }
+      const g = c.createLinearGradient(0, h - 130, 0, h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.85)');
+      c.fillStyle = g; c.fillRect(0, h - 130, w, 130);
+      c.fillStyle = '#e85d4a'; rr(c, w - 130, 20, 110, 40, 20); c.fill();
+      c.fillStyle = '#fff'; c.font = '800 22px Cairo, sans-serif'; c.direction = 'ltr'; c.fillText('● LIVE', w - 75, 48);
+      c.direction = 'rtl'; c.font = '700 32px Cairo, sans-serif';
+      c.fillText(`${live.shareBy.slice(0, 24)} بيعرض شاشته · دوس «اتفرج» 👀`, w / 2, h - 34, w - 40);
+    }
+    sh.tex.needsUpdate = true;
+  }
+
+  // chairs swivel with whoever sits on them (e.g. to face the wall screen), and turn back when empty
+  const chairTurn = new Map();
+  function updateChairs(players, dt) {
+    chairTurn.clear();
+    for (const p of players.values()) {
+      const c = p.seat && api.chairs.get(p.seat), ch = c && chars.get(p.id);
+      if (ch) chairTurn.set(p.seat, ch.angle - c.base);
+    }
+    for (const [id, c] of api.chairs) {
+      const want = chairTurn.get(id);
+      if (want !== undefined) { c.g.rotation.y = Math.atan2(Math.sin(want), Math.cos(want)); continue; }
+      const cur = c.g.rotation.y;
+      if (cur) c.g.rotation.y = Math.abs(cur) < 0.01 ? 0 : cur - cur * Math.min(1, dt * 6);
     }
   }
 
@@ -933,6 +1017,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
       if (pathEnd) { target.visible = true; target.position.set(pathEnd.x * S, 0.02, pathEnd.y * S); target.scale.setScalar(1 + Math.sin(now / 150) * 0.15); }
       else target.visible = false;
       if (hint) { hl.box.setFromObject(furnitureGroups.get(hint)); hl.visible = true; } else hl.visible = false;
+      updateChairs(players, dt);
       updateScreens(now, live);
       updateCamera(dt, focus);
       renderer.render(scene, camera);

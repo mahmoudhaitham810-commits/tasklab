@@ -17,6 +17,7 @@ It runs entirely in the browser. There is no backend, no database and no account
 - **Task lists.** Everyone writes their own tasks and sees everyone else's progress. Finishing a task notifies the room.
 - **Voice and video.** Optional mic and camera. By default you only hear people in the same room.
 - **Watch party.** Play a YouTube video and it plays in sync for everyone. Sit on the sofa and it goes big.
+- **Screen sharing.** A big screen on the study room wall. Press *Share screen* and your screen shows up on it, like in a Zoom meeting. You stand next to the screen and can switch to any other tab or app while it keeps sharing. Everyone else gets a live preview card; pressing *Watch* swivels their study chair to face the wall and opens the video, which can go full screen. Your mic works as usual, and the presenter and the people watching always hear each other, even from another room.
 - **Break room games:** tic-tac-toe and a reaction-speed game.
 - **Chat**, emoji reactions and join notifications.
 - **Invite links.** Create an apartment, share the link, and friends can join at any time. Your apartments are listed in a sidebar so you can switch between them.
@@ -40,6 +41,7 @@ It runs entirely in the browser. There is no backend, no database and no account
 | Sit, sleep, open things | `E` when next to it, or click it | tap it |
 | Stand up | `X` | Stand button |
 | Mic / camera / fullscreen | `M` / `C` / `F` | bottom bar |
+| Share your screen / watch a share | *Share screen* button, or `E` at the study room wall screen | watching only |
 | Top-down view | `V` | map button |
 | Chat | `Enter` | bottom bar |
 
@@ -60,6 +62,7 @@ It runs entirely in the browser. There is no backend, no database and no account
 - **Camera.** Third-person, behind and slightly above the head. A ray against the walls and the ceiling pulls it in so it never clips through them.
 - **Friends without a server.** While the app is open, each person listens in a small "inbox" room named after their friend ID. A friend request is dropped into the other person's inbox, but only after the owner announces themselves there. Accepting it moves both people into a private room whose name and password are a random key only the two of them know. Being in that room at the same time *is* the online status, and summons, answers and "knocks" are messages in it. A request or summon sent while the other person is offline is delivered when they next open the app, as long as yours is still open. Friends are stored in `localStorage`, and a backup code moves them to another device.
 
+- **Screen sharing.** `getDisplayMedia` captures the screen and the stream is sent over the same WebRTC links as the mic. Who is presenting lives in a shared `share` slot. The full video only goes to people who press *Watch* (they send a small "want" message, and "drop" when they close it); everyone else gets a 320x180 JPEG preview every 3 seconds. So a group of friends that isn't watching costs almost nothing. The wall screen in 3D uses the live video as a texture when you are watching, and the preview picture otherwise.
 - **Admin dashboard.** The app itself has no server, so on its own nothing knows how many people use it. `js/analytics.js` writes a few small records to a free Firebase Realtime Database: who opened the app (anonymous sign-in, so no account is needed), who is online right now and where (Firebase removes the record itself when the tab closes), every apartment and who made it, and daily counters. Room passwords, chat, tasks, voice and video never go there. `admin/` is an installable web app (PWA) that shows it all live. Only the Google account whose uid is written in the database rules can read anything.
 
 ## Admin dashboard
@@ -87,6 +90,7 @@ js/scene3d.js     Three.js scene: furniture, characters, camera, live screens
 js/net.js         Trystero room, shared state, invite links
 js/friends.js     friend IDs, requests, online status, summon
 js/media.js       microphone and camera
+js/screenshare.js screen sharing on the study room wall
 js/timer.js       shared Pomodoro
 js/tasks.js       task lists
 js/music.js       YouTube watch party
@@ -119,6 +123,7 @@ Any static host works. On GitHub Pages: Settings → Pages → Deploy from a bra
 ## Limitations
 
 - Every peer connects to every other peer, so it is comfortable up to about 8 people per apartment.
+- Screen sharing needs a desktop browser (Chrome, Edge or Firefox); phones can watch but not share. The presenter uploads one copy of the video per viewer, so on a slow upload connection it gets blurry with many viewers. Sharing sound works for a browser tab, and for the whole screen on Windows.
 - There is no TURN server, so a few strict networks (some university or office Wi-Fi) can't connect directly.
 - Shared state (timer, video, games) lives only in the open browsers and resets when everyone leaves. Your own tasks are saved on your device.
 - Anyone with the invite link can join, so share it only with people you want in.

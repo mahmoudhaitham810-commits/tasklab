@@ -1,7 +1,7 @@
 // ============================================================
 //  main.js: entry point. Lobby, joining an apartment, and wiring the modules together
 // ============================================================
-import { ROOMS, FURNITURE, SPAWN, SHIRT_COLORS, HOTSPOT_LABELS, ROOM_STATUS } from './config.js';
+import { ROOMS, FURNITURE, SPAWN, SHIRT_COLORS, HOTSPOT_LABELS, ROOM_STATUS, PRESENTER_SPOT, SCREEN_CENTER } from './config.js';
 import { moveWithCollision, roomAt, nearestInteractive, freeSeatOf, seatById, findPath } from './map.js';
 import { createScene, faceAngle } from './scene3d.js';
 import { connect, makeInviteLink, parseInvite, randomId } from './net.js';
@@ -16,6 +16,7 @@ import { createGames } from './games.js';
 import { createChat } from './chat.js';
 import { createFriends } from './friends.js';
 import { createAnalytics } from './analytics.js';
+import { createScreenShare } from './screenshare.js';
 import { $, $$, esc } from './ui.js';
 
 const TEST_MODE = new URLSearchParams(location.search).has('test');
@@ -27,7 +28,7 @@ const PANEL_TITLES = { tasks: '✅ التاسكات', timer: '⏱ تايمر ا�
 const HOTSPOT_PANEL = { tasks: 'tasks', timer: 'timer', screen: 'music', games: 'games' };
 const SIT_TEXT = { desk: 'قاعد على المكتب 📚', pcdesk: 'قاعد على الكومبيوتر 💻', sofa: 'قاعد على الكنبة 🛋️', armchair: 'قاعد على الفوتيه 🛋️',
   bed: 'نايم 😴 خد راحتك', gametable: 'قاعد على ترابيزة الألعاب 🎮', beanbag: 'مريّح على البين باج ☕', toilet: 'في الحمام 🚽',
-  diningtable: 'قاعد على السفرة 🍽️', island: 'قاعد على البار ☕' };
+  diningtable: 'قاعد على السفرة 🍽️', island: 'قاعد على البار ☕', sharescreen: 'بيعرض شاشته 🖥️' };
 
 // ============================================================
 //  1) Lobby
@@ -194,7 +195,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   analytics?.enterRoom({ roomId, name, isNew });
 
   const net = await connect({ roomId, password, testMode: TEST_MODE });
-  currentRoom.leave = () => { media?.stopAll(); net.room.leave(); };
+  currentRoom.leave = () => { screen?.leave(); media?.stopAll(); net.room.leave(); };
   const me = net.self.userId;
   window.__tasklab = net; // handy for poking around from the console
   const joinedAt = Date.now();
@@ -223,7 +224,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   const profileOf = id => net.profile.get(id) || {};
   const nameOf = id => String((id === me ? profile.name : profileOf(id).name) || 'حد').slice(0, 24);
 
-  let localVideo = null, media = null, tasks = null;
+  let localVideo = null, media = null, tasks = null, screen = null;
   function publishProfile() {
     net.profile.set({ name: profile.name, color: profile.color, style: profile.style || 'human', avatar: profile.avatar || null, mic: media?.micOn || false, hasMic: media?.hasMic || false, cam: !!localVideo });
   }
@@ -248,7 +249,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     if (val.j !== p.jumpN) { if (!p.fresh && val.j) p.jump = 0.001; p.jumpN = val.j; }
     if (p.fresh || seat) { p.x = p.tx; p.y = p.ty; p.fresh = false; }
     // two people took the same seat at the same moment: the lower user id keeps it
-    if (seat && seat.id === mine.seat && userId < me) { stand(); toast('حد قعد هنا قبلك بثانية 😅', { icon: '🪑' }); }
+    if (seat && seat.id === mine.seat && seat !== PRESENTER_SPOT && userId < me) { stand(); toast('حد قعد هنا قبلك بثانية 😅', { icon: '🪑' }); }
   }, { replay: true });
 
   const occupied = () => {
@@ -299,6 +300,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     onRemoteVideo: (id, v) => (v ? remoteVideos.set(id, v) : remoteVideos.delete(id)),
     onLocalVideo: v => { localVideo = v; },
     onSpeaking: (id, on) => speaking.set(id, on),
+    onScreen: (id, stream) => screen?.gotStream(id, stream),
   });
   const setCtrl = (btn, on) => { btn.classList.toggle('on', on); btn.classList.toggle('off', !on); };
   $('#mic-btn').onclick = async () => {
@@ -311,7 +313,8 @@ async function enterRoom({ roomId, password, name, isNew }) {
   };
 
   // ---- panels
-  const chairs = FURNITURE.filter(f => f.type === 'desk' || f.type === 'pcdesk').flatMap(f => f.seats);
+  // every study chair (the bedroom desk has no chairs, hence the || [])
+  const chairs = FURNITURE.filter(f => f.type === 'desk' || f.type === 'pcdesk').flatMap(f => f.seats || []);
   const goTo = roomId => {
     if (mine.seat) stand();
     if (roomId === 'study') {
@@ -333,6 +336,54 @@ async function enterRoom({ roomId, password, name, isNew }) {
     onEmoji: (id, e) => { const p = players.get(id); if (p) (p.emojis ||= []).push({ e }); },
   });
   publishProfile();
+
+  // ---- screen share on the study room wall
+  // Presenting pins you next to the screen; watching turns your study chair towards it.
+  const isStudyChair = seat => !!seat && chairs.includes(seat);
+  const screenAngle = seat => Math.atan2(SCREEN_CENTER.x - seat.x, SCREEN_CENTER.y - seat.y);
+  function faceTheScreen(on) {
+    const seat = seatById(mine.seat);
+    if (!isStudyChair(seat)) return;
+    mine.angle = on ? screenAngle(seat) : faceAngle(seat.face);
+    sendPos(true);
+    scene.behind(mine.angle);
+  }
+  screen = createScreenShare(net, {
+    myName: () => profile.name, nameOf,
+    onPresent(on) {
+      if (on) {
+        // leave whatever seat you were on, and stand next to the screen facing the room
+        const prev = seatById(mine.seat);
+        if (prev && (prev.furniture.type === 'sofa' || prev.furniture.type === 'armchair')) music.theater(false);
+        mine.path = null; pendingSeat = null; pendingPanel = null;
+        Object.assign(mine, { x: PRESENTER_SPOT.x, y: PRESENTER_SPOT.y, angle: faceAngle(PRESENTER_SPOT.face), pose: null, seat: PRESENTER_SPOT.id, act: null, moving: false });
+        sendPos(true);
+        scene.behind(faceAngle('e')); // camera in the room, looking at you and the screen (behind you is the wall)
+        showSeatBar(presentText(), '⏹ وقف العرض <kbd>X</kbd>');
+        if (!media.hasMic) $('#mic-btn').click();       // they will want to talk while presenting
+        else if (!media.micOn) toast('المايك مقفول. دوس M عشان صحابك يسمعوك 🎙️', { icon: '🎙️' });
+        toast('بتعرض دلوقتي 🖥️ تقدر تروح أي تاب أو برنامج والعرض شغال', { icon: '✅' });
+      } else if (mine.seat === PRESENTER_SPOT.id) {
+        Object.assign(mine, { seat: null, pose: null, act: null });
+        $('#seat-bar').hidden = true;
+        sendPos(true);
+      }
+      renderPeople();
+    },
+    onWatch(on) {
+      if (!on) return faceTheScreen(false);
+      if (mine.seat) return faceTheScreen(true);  // on a study chair: swivel. Anywhere else: just watch
+      const free = chairs.filter(c => !takenByOthers().has(c.id))
+        .sort((a, b) => Math.hypot(a.x - SCREEN_CENTER.x, a.y - SCREEN_CENTER.y) - Math.hypot(b.x - SCREEN_CENTER.x, b.y - SCREEN_CENTER.y));
+      if (free.length) sitAt(free[0]); // not sitting anywhere: take the free study chair nearest the screen
+    },
+    onRender() { if (mine.seat === PRESENTER_SPOT.id) $('#seat-text').textContent = presentText(); },
+  });
+  const presentText = () => {
+    const n = screen?.viewerCount || 0;
+    return `🔴 بتعرض شاشتك · ${n ? `${n} بيتفرجوا 👀` : 'مستني حد يتفرج'}`;
+  };
+  $('#share-btn').onclick = () => screen.primary();
 
   // ---- side panel
   let currentPanel = null;
@@ -386,7 +437,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
 
   setupSettings({
     onSave: () => { publishProfile(); renderPeople(); scene.setQuality(settings.quality); friends?.profileChanged(); analytics?.profileChanged(); },
-    onLeave: () => { media.stopAll(); net.room.leave(); location.hash = ''; location.reload(); },
+    onLeave: () => { screen.leave(); media.stopAll(); net.room.leave(); location.hash = ''; location.reload(); },
   });
 
   // ---- apartment switcher in the top bar
@@ -398,12 +449,12 @@ async function enterRoom({ roomId, password, name, isNew }) {
   $('#apt-switch').onclick = e => { e.stopPropagation(); aptMenu.hidden = !aptMenu.hidden; if (!aptMenu.hidden) drawAptMenu(); };
   aptMenu.onclick = e => {
     e.stopPropagation();
-    if (e.target.closest('[data-lobby]')) { media.stopAll(); net.room.leave(); location.hash = ''; location.reload(); return; }
+    if (e.target.closest('[data-lobby]')) { screen.leave(); media.stopAll(); net.room.leave(); location.hash = ''; location.reload(); return; }
     const b = e.target.closest('.recent-item'); if (!b) return;
     if (e.target.closest('[data-del]')) { recentRooms.remove(b.dataset.id); drawAptMenu(); return; }
     if (b.dataset.id === roomId) { aptMenu.hidden = true; return; }
     const r = recentRooms.list().find(x => x.roomId === b.dataset.id); if (!r) return;
-    media.stopAll(); net.room.leave();
+    screen.leave(); media.stopAll(); net.room.leave();
     sessionStorage.setItem('autojoin', r.roomId);
     location.hash = new URL(makeInviteLink(r)).hash;
     location.reload();
@@ -431,18 +482,24 @@ async function enterRoom({ roomId, password, name, isNew }) {
     if (!seat || takenByOthers().has(seat.id)) { toast('حد سبقك وقعد هنا 😅', { icon: '🪑' }); return; }
     Object.assign(mine, { x: seat.x, y: seat.y, angle: faceAngle(seat.face), pose: seat.pose, seat: seat.id, moving: false });
     mine.act = studyAct(seat);
+    if (screen.watching && isStudyChair(seat)) mine.angle = screenAngle(seat);
     sendPos(true);
     if (seat.pose === 'sit') scene.behind(mine.angle);
-    $('#seat-text').textContent = SIT_TEXT[seat.furniture.type] || 'قاعد 🪑';
-    $('#seat-bar').hidden = false;
+    showSeatBar(SIT_TEXT[seat.furniture.type] || 'قاعد 🪑', '🧍 قوم <kbd>X</kbd>');
     const panel = HOTSPOT_PANEL[seat.furniture.hotspot];
     if (panel) openPanel(panel);
     if (seat.furniture.type === 'sofa' || seat.furniture.type === 'armchair') music.theater(true);
     if (seat.furniture.type === 'sofa' && !music.hasVideo) toast('شغّل فيديو من لوحة الشاشة وهيبان على الشاشة الكبيرة 📺', { icon: '🛋️' });
     renderPeople();
   }
+  function showSeatBar(text, button) {
+    $('#seat-text').textContent = text;
+    $('#stand-btn').innerHTML = button;
+    $('#seat-bar').hidden = false;
+  }
   function stand() {
     const seat = seatById(mine.seat); if (!seat) return;
+    if (seat === PRESENTER_SPOT) { screen.stop(); return; } // "stand up" here means stop presenting
     Object.assign(mine, { x: seat.exit.x, y: seat.exit.y, pose: null, seat: null, act: null });
     if (seat.furniture.type === 'sofa' || seat.furniture.type === 'armchair') music.theater(false);
     $('#seat-bar').hidden = true;
@@ -457,6 +514,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
 
   function interact(f) {
     if (!f) return;
+    if (f.hotspot === 'share') return screen.primary();
     if (f.seats) return sitAt(freeSeatOf(f, mine.x, mine.y, takenByOthers()));
     const panel = HOTSPOT_PANEL[f.hotspot];
     if (hint === f) openPanel(panel);
@@ -665,7 +723,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
         (room.id === 'break' && b.dataset.panel === 'games') || (room.id === 'living' && b.dataset.panel === 'music')));
       renderPeople();
     }
-    media.updateVolumes(room.id, id => { const p = players.get(id); return p ? roomAt(p.x, p.y).id : null; });
+    media.updateVolumes(room.id, id => { const p = players.get(id); return p ? roomAt(p.x, p.y).id : null; }, screen.audible());
 
     // --- what is next to me
     const hs = mine.seat ? null : nearestInteractive(mine.x, mine.y);
@@ -682,7 +740,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     scene.frame({
       players, meId: me, dt, now: t, focus: mine, hint,
       pathEnd: mine.path?.length ? mine.path[mine.path.length - 1] : null,
-      live: { ...timer.live(), ...music.live(), occupied: occupied() },
+      live: { ...timer.live(), ...music.live(), ...screen.live(), occupied: occupied() },
     });
     for (const p of players.values()) if (p.emojis?.length) p.emojis = p.emojis.filter(e => !e.shown);
     requestAnimationFrame(frame);

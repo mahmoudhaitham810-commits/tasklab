@@ -44,12 +44,15 @@ export async function connect({ roomId, password, testMode }) {
   const music = room.makeState('music', null);  // what is playing
   const xo    = room.makeState('xo', null);     // tic-tac-toe
   const reactGame = room.makeState('reactGame', null); // reaction game
+  const share = room.makeState('share', null);  // who is sharing their screen right now
 
   // ---- one-off messages, nothing to keep
   const chat = room.makeAction('chat');
+  const screen = room.makeAction('screen');  // "send me your screen" / "stop sending"
+  const shot = room.makeAction('shot');      // small preview picture of a shared screen
 
   const self = await room.getSelf();
-  return { room, self, profile, pos, tasks, react, meta, timer, music, xo, reactGame, chat };
+  return { room, self, profile, pos, tasks, react, meta, timer, music, xo, reactGame, share, chat, screen, shot };
 }
 
 // invite link: room id + password + apartment name. Anyone with the link can join.

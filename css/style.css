@@ -196,6 +196,23 @@ body.side-open .cam-ctrls { left: 398px; }
 .vwin:fullscreen { border-radius: 0; width: 100vw; }
 .vwin:fullscreen .vwin-body { aspect-ratio: auto; flex: 1; }
 
+/* ---------- screen share ---------- */
+.swin[data-mode=side] { right: 14px; top: 72px; width: min(480px, 42vw); }
+.swin .vwin-body { position: relative; }
+.swin video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
+.swin-wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); font-weight: 700; }
+#swin-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.share-card { position: absolute; right: 14px; top: 72px; width: 300px; z-index: 7; border-radius: 18px; padding: 10px; display: grid; gap: 8px; cursor: pointer; animation: slidein .25s ease-out; }
+.share-card:hover { outline: 2px solid var(--primary); }
+.sc-thumb { position: relative; aspect-ratio: 16 / 9; border-radius: 12px; overflow: hidden; background: #0d0f14; display: grid; place-items: center; font-size: 34px; }
+.sc-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.sc-live { position: absolute; top: 8px; left: 8px; background: var(--red); color: #fff; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 99px; animation: blink 1s infinite alternate; }
+@keyframes blink { to { opacity: .55; } }
+.sc-text { display: grid; gap: 2px; }
+.sc-text small { color: var(--muted); font-size: 12px; }
+.sc-x { position: absolute; top: 4px; right: 4px; z-index: 1; width: 26px; height: 26px; border-radius: 50%; background: rgba(0,0,0,.55); font-size: 12px; }
+.ctrl.live { background: rgba(232, 93, 74, .35); }
+
 @media (max-width: 860px) {
   .hud-tc, .move-hint, .cam-ctrls button[data-cam=left], .cam-ctrls button[data-cam=right] { display: none; }
   .hud-tl { padding: 6px 10px; } .apt b { max-width: 120px; } .conn { display: none; }
@@ -207,6 +224,9 @@ body.side-open .cam-ctrls { left: 398px; }
   .ctrl { min-width: 50px; height: 50px; } .ctrl small { font-size: 10px; } .sep { margin: 0 2px; }
   .vwin[data-mode=mini], .vwin[data-mode=min] { width: 220px; bottom: auto; top: 70px; right: 8px; }
   .vwin[data-mode=theater] { width: 96vw; }
+  /* left side, so it never covers the music window on the right */
+  .swin[data-mode=side] { width: 220px; top: 70px; right: auto; left: 8px; }
+  .share-card { width: 200px; top: 70px; right: auto; left: 8px; }
   #hotspot-hint, #seat-bar { bottom: 70px; }
 }
 
