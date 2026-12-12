@@ -2,6 +2,7 @@
 //  chat.js: small chat + emoji that float above your head
 // ============================================================
 import { $, esc } from './ui.js';
+import { icon } from './icons.js';
 import { play } from './notify.js';
 
 export function createChat(net, { nameOf, onBubble, onEmoji, isOpen }) {
@@ -13,7 +14,7 @@ export function createChat(net, { nameOf, onBubble, onEmoji, isOpen }) {
     <div class="chat-log"></div>
     <form class="chat-form row gap">
       <input class="input grow" maxlength="200" placeholder="اكتب رسالة...">
-      <button class="btn primary">➤</button>
+      <button class="btn primary" title="ابعت">${icon('send')}</button>
     </form>`;
 
   const log = $('.chat-log', el);

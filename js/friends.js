@@ -19,6 +19,7 @@ import { friendStore, FRIEND_ID_RE } from './store.js';
 import { notify, toast } from './notify.js';
 import { $, esc } from './ui.js';
 import { MAX_PEOPLE } from './config.js';
+import { icon } from './icons.js';
 
 const MAX_PICK = MAX_PEOPLE - 1;   // you plus the friends you pick
 const INVITE_TTL = 15 * 60 * 1000;   // a summon to an offline friend waits up to 15 minutes
@@ -279,7 +280,7 @@ export function createFriends({ getProfile, onJoin, avatarOf, isFull = () => fal
       </label>`;
     }).join('') || `<div class="empty">مفيش حد اسمه «<span dir="auto">${esc(q.trim())}</span>» في أصحابك</div>`;
     const n = picked.size;
-    $('#pick-go').textContent = n ? `🏠 ادخل وابعت لـ ${n}` : '🏠 ادخل الشقة';
+    $('#pick-go').innerHTML = icon('house') + (n ? `ادخل وابعت لـ ${n}` : 'ادخل الشقة');
     $('#pick-msg').textContent = n >= MAX_PICK ? `اخترت ${n} وانت معاهم، كده الشقة كملت (${MAX_PICK + 1} بالكتير)` : '';
   }
   function pick() {
@@ -360,12 +361,12 @@ export function createFriends({ getProfile, onJoin, avatarOf, isFull = () => fal
     const listHtml = sorted.map(f => {
       const on = online.has(f.id), where = online.get(f.id)?.where;
       const acts = f.status === 'pending' ? '' :
-        (place ? `<button type="button" class="btn small primary" data-act="summon" title="ابعتله إنك عايزه في الشقة">📣 استدعيه</button>` : '') +
-        (on && where && where !== cleanName(place?.name) ? `<button type="button" class="btn small" data-act="knock" title="اطلب منه يدخلك شقته">🚪 روحله</button>` : '');
+        (place ? `<button type="button" class="btn small primary" data-act="summon" title="ابعتله إنك عايزه في الشقة">${icon('megaphone')}استدعيه</button>` : '') +
+        (on && where && where !== cleanName(place?.name) ? `<button type="button" class="btn small" data-act="knock" title="اطلب منه يدخلك شقته">${icon('door-open')}روحله</button>` : '');
       return `<div class="friend-row ${on ? 'online' : ''}" data-id="${esc(f.id)}">
         <span class="av"><img src="${esc(avatarOf(f))}" alt=""><i></i></span>
         <div class="meta"><b dir="auto">${esc(f.name)}</b>${statusLine(f)}</div>
-        ${acts}<button type="button" class="x" data-act="remove" title="${f.status === 'pending' ? 'الغي الطلب' : 'شيله من الأصحاب'}">✕</button>
+        ${acts}<button type="button" class="x" data-act="remove" title="${f.status === 'pending' ? 'الغي الطلب' : 'شيله من الأصحاب'}">${icon('x')}</button>
       </div>`;
     }).join('');
     $('#friends-lists').innerHTML =

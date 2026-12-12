@@ -6,6 +6,7 @@
 //  and every browser works out the rest. Less traffic and more accurate.
 // ============================================================
 import { $, esc, mmss } from './ui.js';
+import { icon } from './icons.js';
 import { DEFAULT_TIMER } from './config.js';
 import { notify, play } from './notify.js';
 
@@ -37,10 +38,10 @@ export function createTimer(net, { myName, goTo }) {
       <div class="timer-center"><div class="timer-phase"></div><div class="timer-time">25:00</div><div class="timer-round"></div></div>
     </div>
     <div class="row gap center">
-      <button class="btn primary" data-a="focus">📚 مذاكرة</button>
-      <button class="btn green" data-a="brk">☕ بريك</button>
-      <button class="btn ghost" data-a="pause">⏸</button>
-      <button class="btn ghost" data-a="stop">⏹</button>
+      <button class="btn primary" data-a="focus">${icon('book-open')}مذاكرة</button>
+      <button class="btn green" data-a="brk">${icon('coffee')}بريك</button>
+      <button class="btn ghost" data-a="pause" title="وقفة">${icon('pause')}</button>
+      <button class="btn ghost" data-a="stop" title="وقّف">${icon('square')}</button>
     </div>
     <div class="row gap center small-inputs">
       <label>مذاكرة <input type="number" min="1" max="180" data-k="focus"> د</label>
@@ -105,7 +106,9 @@ export function createTimer(net, { myName, goTo }) {
     // top bar pill
     const pill = $('#timer-pill');
     pill.dataset.phase = s.phase;
-    pill.textContent = s.phase === 'idle' ? '⏱ التايمر' : `${s.phase === 'focus' ? '📚' : '☕'} ${mmss(ms)}${s.paused ? ' ⏸' : ''}`;
+    const pillHtml = s.phase === 'idle' ? icon('timer') + '<span>التايمر</span>'
+      : icon(s.paused ? 'pause' : s.phase === 'focus' ? 'book-open' : 'coffee') + `<span dir="ltr">${mmss(ms)}</span>`;
+    if (pill.dataset.html !== pillHtml) { pill.innerHTML = pillHtml; pill.dataset.html = pillHtml; }
     document.title = s.phase === 'idle' ? '7EdTech Lab' : `${mmss(ms)} ${s.phase === 'focus' ? 'مذاكرة' : 'بريك'} · 7EdTech Lab`;
   }
   setInterval(tick, 500); tick();

@@ -11,6 +11,7 @@
 //    `share` state; the video itself never touches that state.
 // ============================================================
 import { $ } from './ui.js';
+import { icon } from './icons.js';
 import { notify, toast } from './notify.js';
 
 const SHOT_W = 320, SHOT_H = 180;   // preview size
@@ -246,8 +247,8 @@ export function createScreenShare(net, { myName, nameOf, onPresent, onWatch, onR
   function render() {
     const s = current();
     const btn = $('#share-btn');
-    const [icon, label] = local ? ['⏹', 'وقف العرض'] : s ? (watching ? ['🙈', 'بطّل فرجة'] : ['👀', 'اتفرج']) : ['🖥️', 'شير سكرين'];
-    btn.innerHTML = `<span>${icon}</span><small>${label}</small>`;
+    const [ic, label] = local ? ['screen-share-off', 'وقف العرض'] : s ? (watching ? ['eye-off', 'بطّل فرجة'] : ['eye', 'اتفرج']) : ['screen-share', 'شير سكرين'];
+    btn.innerHTML = `${icon(ic)}<small>${label}</small>`;
     btn.classList.toggle('live', !!local);
     btn.classList.toggle('glow', !!s && !local && !watching);
 
@@ -262,9 +263,9 @@ export function createScreenShare(net, { myName, nameOf, onPresent, onWatch, onR
       $('.sc-wait', card).hidden = !!shot;
     }
 
-    if (watching && s) $('#swin-title').textContent = `🖥️ شاشة ${who(s)}`;
+    if (watching && s) $('#swin-title').textContent = `شاشة ${who(s)}`;
     $('.swin-wait', win).hidden = !!remote;
-    $('[data-s=mute]', win).textContent = win.dataset.muted ? '🔇' : '🔊';
+    $('[data-s=mute]', win).innerHTML = icon(win.dataset.muted ? 'volume-x' : 'volume-2');
     onRender?.();
   }
 

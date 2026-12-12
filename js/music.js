@@ -6,6 +6,7 @@
 //  and we only sync "which video, what position, playing or paused".
 // ============================================================
 import { $, esc } from './ui.js';
+import { icon } from './icons.js';
 import { settings } from './store.js';
 
 let ytReady = null;
@@ -33,19 +34,19 @@ export function createMusic(net, { myName }) {
   el.innerHTML = `
     <form class="music-search row gap">
       <input class="input grow" placeholder="دوّر على أغنية أو فيديو، أو الصق لينك YouTube">
-      <button class="btn primary">🔎</button>
+      <button class="btn primary" title="دوّر">${icon('search')}</button>
     </form>
     <div class="results"></div>
     <div class="now">
       <div class="now-title muted">مفيش حاجة شغالة. دوّر على أغنية 🎵</div>
       <div class="row gap center">
-        <button class="btn" data-a="toggle">⏯</button>
-        <button class="btn ghost" data-a="stop">⏹ وقّف للكل</button>
+        <button class="btn" data-a="toggle" title="شغّل / وقّف">${icon('play')}${icon('pause')}</button>
+        <button class="btn ghost" data-a="stop">${icon('square')}وقّف للكل</button>
       </div>
-      <label class="row gap vol">🔈 <input type="range" min="0" max="100" class="grow" data-k="vol"> 🔊</label>
+      <label class="row gap vol">${icon('volume-1')}<input type="range" min="0" max="100" class="grow" data-k="vol">${icon('volume-2')}</label>
       <label class="switch"><input type="checkbox" data-k="on"> <span>أسمع المزيكا (ليا أنا بس)</span></label>
     </div>
-    <div class="row gap center"><button class="btn" data-a="theater">📺 شاشة كبيرة</button><button class="btn" data-a="fs">⛶ فول سكرين</button></div>
+    <div class="row gap center"><button class="btn" data-a="theater">${icon('maximize')}شاشة كبيرة</button><button class="btn" data-a="fs">${icon('tv')}فول سكرين</button></div>
     <p class="hint">الشاشة مشتركة: أي حد يختار أغنية أو فيديو بيشتغل عند الكل في نفس اللحظة (Watch party). الصوت والكتم لكل واحد لوحده. اقعد على الكنبة في الليفينج والفيديو هيكبر لوحده 🛋️</p>`;
 
   const vol = $('[data-k=vol]', el), on = $('[data-k=on]', el);
@@ -138,7 +139,7 @@ export function createMusic(net, { myName }) {
     }
     win.hidden = false;
     $('.now-title', el).innerHTML = `🎵 <b>${esc(s.title || 'YouTube')}</b> <span class="muted">· ${esc(s.by || '')}</span>`;
-    $('#vwin-title').textContent = '📺 ' + (s.title || 'YouTube');
+    $('#vwin-title').textContent = s.title || 'YouTube';
     await loadYT();
     if (!player) {
       await new Promise(res => {
