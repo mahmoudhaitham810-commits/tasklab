@@ -1,9 +1,9 @@
 // ============================================================
 //  main.js: entry point. Lobby, joining an apartment, and wiring the modules together
 // ============================================================
-import { ROOMS, FURNITURE, SPAWN, SHIRT_COLORS, HOTSPOT_LABELS, ROOM_STATUS, PRESENTER_SPOT, SCREEN_CENTER } from './config.js';
+import { ROOMS, FURNITURE, SPAWN, SHIRT_COLORS, HOTSPOT_LABELS, ROOM_STATUS, PRESENTER_SPOT, SCREEN_CENTER, ANIMALS, ACCESSORIES } from './config.js';
 import { moveWithCollision, roomAt, nearestInteractive, freeSeatOf, seatById, findPath } from './map.js';
-import { createScene, faceAngle } from './scene3d.js';
+import { createScene, faceAngle, animalPortrait } from './scene3d.js';
 import { connect, makeInviteLink, parseInvite, randomId } from './net.js';
 import { fileToAvatar, defaultAvatar, imageFrom } from './avatar.js';
 import { settings, profileStore, recentRooms } from './store.js';
@@ -31,14 +31,14 @@ const ROOM_SPOTS = { study: [450, 600], living: [1300, 600], kitchen: [2050, 640
 const PANEL_TITLES = { tasks: ['list-checks', 'التاسكات'], timer: ['timer', 'تايمر المذاكرة'], music: ['tv', 'الشاشة والمزيكا'], games: ['gamepad-2', 'الألعاب'], chat: ['message-circle', 'الشات'] };
 const ROOM_ICONS = { study: 'book-open', living: 'sofa', kitchen: 'utensils', hall: 'footprints', break: 'gamepad-2', bed: 'bed', bed2: 'bed', bath: 'bath' };
 const HOTSPOT_PANEL = { tasks: 'tasks', timer: 'timer', screen: 'music', games: 'games' };
-const SIT_TEXT = { desk: 'قاعد على المكتب 📚', pcdesk: 'قاعد على الكومبيوتر 💻', sofa: 'قاعد على الكنبة 🛋️', armchair: 'قاعد على الفوتيه 🛋️',
+const SIT_TEXT = { studydesk: 'قاعد على المكتب 📚', sofa: 'قاعد على الكنبة 🛋️', armchair: 'قاعد على الفوتيه 🛋️',
   bed: 'نايم 😴 خد راحتك', gametable: 'قاعد على ترابيزة الألعاب 🎮', beanbag: 'مريّح على البين باج ☕', toilet: 'في الحمام 🚽',
   diningtable: 'قاعد على السفرة 🍽️', island: 'قاعد على البار ☕', sharescreen: 'بيعرض شاشته 🖥️' };
 
 // ============================================================
 //  1) Lobby
 // ============================================================
-let profile = profileStore.get() || { name: '', color: SHIRT_COLORS[(Math.random() * SHIRT_COLORS.length) | 0], avatar: null };
+let profile = profileStore.get() || { name: '', color: SHIRT_COLORS[(Math.random() * SHIRT_COLORS.length) | 0], avatar: null, style: 'animal', animal: ANIMALS[(Math.random() * ANIMALS.length) | 0].id, acc: 'none' };
 
 function colorRow(container, onPick, selected) {
   container.innerHTML = SHIRT_COLORS.map(c => `<button type="button" data-c="${c}" style="background:${c}" class="${c === selected ? 'sel' : ''}"></button>`).join('');
@@ -49,15 +49,42 @@ function colorRow(container, onPick, selected) {
   };
 }
 const safeAvatar = a => (typeof a === 'string' && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(a) ? a : null);
-// What someone does at a seat: type at a PC; at a study desk the left chair
-// writes in a notebook and the right chair reads a book.
-const studyAct = seat => {
-  const type = seat?.furniture.type;
-  if (type === 'pcdesk') return 'type';
-  if (type === 'desk') return seat.id.endsWith('-0') ? 'write' : 'read';
-  return null;
-};
+// What someone does at a study desk seat: type on a laptop, write, or read (set per seat in config.js).
+const studyAct = seat => seat?.act || null;
 const avatarOf = p => safeAvatar(p.avatar) || defaultAvatar(String(p.name || '?'), p.color);
+
+// ---- character look: an animal (default), a realistic human with your photo, or Minecraft blocks.
+// Values from other players are checked against these lists, never trusted as they come.
+const STYLES = ['animal', 'human', 'block'];
+const hashOf = str => [...String(str)].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) >>> 0, 7);
+function lookOf(pr) {
+  const style = STYLES.includes(pr.style) ? pr.style : 'animal';
+  const animal = ANIMALS.some(a => a.id === pr.animal) ? pr.animal : ANIMALS[hashOf(pr.name || '') % ANIMALS.length].id;
+  const acc = ACCESSORIES.some(a => a.id === pr.acc) ? pr.acc : 'none';
+  return { style, animal, acc };
+}
+
+// The picker on the start card and in settings: animal tiles, a "human with my photo" tile,
+// and a row of accessories. draft is the profile being edited; onPick runs after every change.
+function characterPicker(root, draft, onPick) {
+  const render = () => {
+    const look = lookOf(draft);
+    const tile = (id, label, img, on) => `<button type="button" class="ch-tile${on ? ' on' : ''}" data-animal="${id}" title="${esc(label)}" aria-pressed="${on}">
+      ${img ? `<img src="${img}" alt="">` : icon('user-round')}<span>${esc(label)}</span></button>`;
+    root.innerHTML = `<div class="ch-grid">${ANIMALS.map(a => tile(a.id, a.name, animalPortrait(a.id, look.acc, draft.color), look.style === 'animal' && look.animal === a.id)).join('')}
+      ${tile('human', 'بصورتك', safeAvatar(draft.avatar) ? draft.avatar : '', look.style !== 'animal')}</div>
+      <div class="ch-acc"${look.style === 'animal' ? '' : ' hidden'}>${ACCESSORIES.map(a => `<button type="button" data-acc="${a.id}" class="${a.id === look.acc ? 'on' : ''}">${esc(a.name)}</button>`).join('')}</div>`;
+  };
+  root.onclick = e => {
+    const t = e.target.closest('[data-animal], [data-acc]'); if (!t) return;
+    if (t.dataset.acc) draft.acc = t.dataset.acc;
+    else if (t.dataset.animal === 'human') draft.style = draft.style === 'block' ? 'block' : 'human';
+    else { draft.style = 'animal'; draft.animal = t.dataset.animal; }
+    render(); onPick?.();
+  };
+  render();
+  return { render };
+}
 
 let friends = null, analytics = null;
 let showLobbyTab = () => {};
@@ -73,10 +100,13 @@ function setupLobby() {
     // let the admin dashboard see the name while they are still in the lobby
     clearTimeout(nameTimer); nameTimer = setTimeout(() => profile.name && analytics?.profileChanged(), 2000);
   };
-  colorRow($('#color-row'), c => { profile.color = c; refresh(); }, profile.color);
+  const picker = characterPicker($('#char-pick'), profile, () => profileStore.set(profile));
+  colorRow($('#color-row'), c => { profile.color = c; refresh(); picker.render(); }, profile.color);
   $('#avatar-file').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     profile.avatar = await fileToAvatar(f); refresh();
+    if (profile.style === 'animal') profile.style = 'human'; // they picked a photo: show it
+    picker.render();
   };
 
   // "new apartment" / "friend's apartment" tabs on the start card
@@ -241,7 +271,8 @@ async function enterRoom({ roomId, password, name, isNew }) {
 
   let localVideo = null, media = null, tasks = null, screen = null;
   function publishProfile() {
-    net.profile.set({ name: profile.name, color: profile.color, style: profile.style || 'human', avatar: profile.avatar || null, mic: media?.micOn || false, hasMic: media?.hasMic || false, cam: !!localVideo });
+    const look = lookOf(profile);
+    net.profile.set({ name: profile.name, color: profile.color, style: look.style, animal: look.animal, acc: look.acc, avatar: profile.avatar || null, mic: media?.micOn || false, hasMic: media?.hasMic || false, cam: !!localVideo });
   }
 
   net.profile.onChange((val, { userId, self, removed, online }) => {
@@ -328,8 +359,8 @@ async function enterRoom({ roomId, password, name, isNew }) {
   };
 
   // ---- panels
-  // every study chair (the bedroom desk has no chairs, hence the || [])
-  const chairs = FURNITURE.filter(f => f.type === 'desk' || f.type === 'pcdesk').flatMap(f => f.seats || []);
+  // every chair at a study desk
+  const chairs = FURNITURE.filter(f => f.type === 'studydesk').flatMap(f => f.seats);
   const goTo = roomId => {
     if (mine.seat) stand();
     if (roomId === 'study') {
@@ -373,13 +404,15 @@ async function enterRoom({ roomId, password, name, isNew }) {
         mine.path = null; pendingSeat = null; pendingPanel = null;
         Object.assign(mine, { x: PRESENTER_SPOT.x, y: PRESENTER_SPOT.y, angle: faceAngle(PRESENTER_SPOT.face), pose: null, seat: PRESENTER_SPOT.id, act: null, moving: false });
         sendPos(true);
-        scene.behind(faceAngle('e')); // camera in the room, looking at you and the screen (behind you is the wall)
+        scene.behind(faceAngle('n'));     // if you leave the study view: behind you, looking at the screen
+        scene.setStudyView(true); syncCamButtons(); // the wide shot: you, the screen and everyone watching
         showSeatBar(presentText(), icon('square') + 'وقف العرض <kbd>X</kbd>');
         if (!media.hasMic) $('#mic-btn').click();       // they will want to talk while presenting
         else if (!media.micOn) toast('المايك مقفول. دوس M عشان صحابك يسمعوك 🎙️', { icon: '🎙️' });
         toast('بتعرض دلوقتي 🖥️ تقدر تروح أي تاب أو برنامج والعرض شغال', { icon: '✅' });
       } else if (mine.seat === PRESENTER_SPOT.id) {
         Object.assign(mine, { seat: null, pose: null, act: null });
+        studyViewFor(null);
         $('#seat-bar').hidden = true;
         sendPos(true);
       }
@@ -501,6 +534,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     if (screen.watching && isStudyChair(seat)) mine.angle = screenAngle(seat);
     sendPos(true);
     if (seat.pose === 'sit') scene.behind(mine.angle);
+    studyViewFor(seat);
     showSeatBar(SIT_TEXT[seat.furniture.type] || 'قاعد 🪑', icon('person-standing') + 'قوم <kbd>X</kbd>');
     const panel = HOTSPOT_PANEL[seat.furniture.hotspot];
     if (panel) openPanel(panel);
@@ -517,6 +551,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     const seat = seatById(mine.seat); if (!seat) return;
     if (seat === PRESENTER_SPOT) { screen.stop(); return; } // "stand up" here means stop presenting
     Object.assign(mine, { x: seat.exit.x, y: seat.exit.y, pose: null, seat: null, act: null });
+    if (isStudyChair(seat)) studyViewFor(null);
     if (seat.furniture.type === 'sofa' || seat.furniture.type === 'armchair') music.theater(false);
     $('#seat-bar').hidden = true;
     sendPos(true); renderPeople();
@@ -566,8 +601,16 @@ async function enterRoom({ roomId, password, name, isNew }) {
     if (c === 'right') scene.rotate(Math.PI / 4);
     if (c === 'in') scene.zoom(0.8);
     if (c === 'out') scene.zoom(1.25);
-    if (c === 'overview') e.target.classList.toggle('on', scene.toggleOverview());
+    if (c === 'overview') { scene.toggleOverview(); syncCamButtons(); }
+    if (c === 'study') { scene.setStudyView(!scene.studyView); syncCamButtons(); }
   };
+
+  function syncCamButtons() {
+    $('[data-cam=overview]').classList.toggle('on', scene.overview);
+    $('[data-cam=study]').classList.toggle('on', scene.studyView);
+  }
+  // sitting at a study desk switches to the study view; standing up goes back behind you
+  function studyViewFor(seat) { scene.setStudyView(isStudyChair(seat)); syncCamButtons(); }
 
   // ---- keyboard
   const keys = new Set();
@@ -605,6 +648,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     if (k === 'c') $('#cam-btn').click();
     if (k === 'f') toggleFullscreen();
     if (k === 'v') $('[data-cam=overview]').click();
+    if (k === 't') $('[data-cam=study]').click();
     if (k === 'enter') openPanel('chat');
     if (k === 'escape') { $$('.pop, #apt-menu').forEach(p => (p.hidden = true)); }
   });
@@ -721,7 +765,8 @@ async function enterRoom({ roomId, password, name, isNew }) {
         if (p.moving) p.walkT += dt;
       }
       const pr = p.id === me ? { ...profile, mic: media.micOn, hasMic: media.hasMic } : profileOf(p.id);
-      p.name = pr.name; p.color = pr.color; p.style = pr.style || 'human';
+      p.name = pr.name; p.color = pr.color;
+      ({ style: p.style, animal: p.animal, acc: p.acc } = lookOf(pr));
       p.img = imageFrom(avatarOf({ ...pr, name: pr.name || '?' }));
       p.video = p.id === me ? localVideo : remoteVideos.get(p.id) || null;
       p.owner = p.id === ownerId();
@@ -756,7 +801,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     scene.frame({
       players, meId: me, dt, now: t, focus: mine, hint,
       pathEnd: mine.path?.length ? mine.path[mine.path.length - 1] : null,
-      live: { ...timer.live(), ...music.live(), ...screen.live(), occupied: occupied() },
+      live: { ...timer.live(), ...music.live(), ...screen.live() },
     });
     for (const p of players.values()) if (p.emojis?.length) p.emojis = p.emojis.filter(e => !e.shown);
     requestAnimationFrame(frame);
@@ -771,23 +816,27 @@ async function enterRoom({ roomId, password, name, isNew }) {
 // ============================================================
 function setupSettings({ onSave, onLeave }) {
   const dlg = $('#settings-dlg');
-  let draft;
+  let draft, picker = null;
   $('#settings-btn').onclick = () => {
     draft = { ...profile };
     $('#set-name').value = profile.name;
     $('#set-avatar').src = avatarOf(profile);
-    colorRow($('#set-colors'), c => { draft.color = c; if (!draft.avatar) $('#set-avatar').src = avatarOf(draft); }, profile.color);
+    const syncStyle = () => ($(`input[name=style][value=${lookOf(draft).style}]`).checked = true);
+    picker = characterPicker($('#set-char'), draft, syncStyle);
+    $$('input[name=style]').forEach(r => (r.onchange = () => { draft.style = r.value; picker.render(); }));
+    colorRow($('#set-colors'), c => { draft.color = c; if (!draft.avatar) $('#set-avatar').src = avatarOf(draft); picker.render(); }, profile.color);
     $('#set-sound').checked = settings.sound;
     $('#set-notify').checked = settings.notify;
     $(`input[name=hear][value=${settings.hearMode}]`).checked = true;
     $(`input[name=quality][value=${settings.quality}]`).checked = true;
-    $(`input[name=style][value=${profile.style || 'human'}]`).checked = true;
+    syncStyle();
     $('#set-ytkey').value = settings.ytKey;
     dlg.showModal();
   };
   $('#set-avatar-file').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
     draft.avatar = await fileToAvatar(f); $('#set-avatar').src = draft.avatar;
+    picker?.render();
   };
   $('#settings-save').onclick = () => {
     draft.name = $('#set-name').value.trim() || profile.name;

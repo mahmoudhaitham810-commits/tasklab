@@ -53,6 +53,7 @@
             <div id="color-row" class="colors"></div>
           </div>
         </div>
+        <div id="char-pick" class="char-pick" aria-label="اختار شخصيتك"></div>
 
         <div class="start-tabs" role="tablist">
           <button type="button" class="on" data-tab="new" role="tab"><svg class="ic"><use href="#i-house"/></svg>شقة جديدة</button>
@@ -113,6 +114,7 @@
       <button data-cam="right" title="لف يمين"><svg class="ic"><use href="#i-rotate-cw"/></svg></button>
       <button data-cam="in" title="قرّب"><svg class="ic"><use href="#i-zoom-in"/></svg></button>
       <button data-cam="out" title="بعّد"><svg class="ic"><use href="#i-zoom-out"/></svg></button>
+      <button data-cam="study" title="منظر أوضة المذاكرة: كلكم قاعدين مع بعض (T)"><svg class="ic"><use href="#i-armchair"/></svg></button>
       <button data-cam="overview" title="شوف الشقة كلها (V)"><svg class="ic"><use href="#i-map"/></svg></button>
     </div>
 
@@ -217,9 +219,11 @@
     <div class="field">
       <span>شكل الشخصية</span>
       <div class="seg">
+        <label><input type="radio" name="style" value="animal"><span>حيوان</span></label>
         <label><input type="radio" name="style" value="human"><span>إنسان واقعي</span></label>
         <label><input type="radio" name="style" value="block"><span>ماينكرافت</span></label>
       </div>
+      <div id="set-char" class="char-pick"></div>
     </div>
     <label class="switch"><input type="checkbox" id="set-sound"> <span>أصوات الإشعارات</span></label>
     <label class="switch"><input type="checkbox" id="set-notify"> <span>إشعارات المتصفح (لما حد يدخل وانت على تاب تانية)</span></label>

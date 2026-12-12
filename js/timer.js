@@ -116,7 +116,9 @@ export function createTimer(net, { myName, goTo }) {
   return {
     live() {
       const s = get();
-      return { timerPhase: s.phase, timerText: s.phase === 'idle' ? '⏱ 7EdTech Lab' : `${s.phase === 'focus' ? 'مذاكرة' : 'بريك'} ${mmss(left(s))}` };
+      const idle = s.phase === 'idle';
+      return { timerPhase: s.phase, timerText: idle ? '⏱ 7EdTech Lab' : `${s.phase === 'focus' ? 'مذاكرة' : 'بريك'} ${mmss(left(s))}`,
+        timerTime: idle ? '' : mmss(left(s)), timerPaused: !!s.paused, timerRound: s.round || 1 };
     },
   };
 }
