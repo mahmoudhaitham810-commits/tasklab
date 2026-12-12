@@ -63,6 +63,11 @@ function lookOf(pr) {
   const acc = ACCESSORIES.some(a => a.id === pr.acc) ? pr.acc : 'none';
   return { style, animal, acc };
 }
+// the small picture of someone in lists: their animal's face, or their photo
+function faceOf(pr) {
+  const look = lookOf(pr);
+  return (look.style === 'animal' && animalPortrait(look.animal, look.acc, SHIRT_COLORS.includes(pr.color) ? pr.color : SHIRT_COLORS[0])) || avatarOf(pr);
+}
 
 // The picker on the start card and in settings: animal tiles, a "human with my photo" tile,
 // and a row of accessories. draft is the profile being edited; onPick runs after every change.
@@ -70,9 +75,9 @@ function characterPicker(root, draft, onPick) {
   const render = () => {
     const look = lookOf(draft);
     const tile = (id, label, img, on) => `<button type="button" class="ch-tile${on ? ' on' : ''}" data-animal="${id}" title="${esc(label)}" aria-pressed="${on}">
-      ${img ? `<img src="${img}" alt="">` : icon('user-round')}<span>${esc(label)}</span></button>`;
+      <img src="${img}" alt=""><span>${esc(label)}</span></button>`;
     root.innerHTML = `<div class="ch-grid">${ANIMALS.map(a => tile(a.id, a.name, animalPortrait(a.id, look.acc, draft.color), look.style === 'animal' && look.animal === a.id)).join('')}
-      ${tile('human', 'بصورتك', safeAvatar(draft.avatar) ? draft.avatar : '', look.style !== 'animal')}</div>
+      ${tile('human', 'بصورتك', avatarOf(draft), look.style !== 'animal')}</div>
       <div class="ch-acc"${look.style === 'animal' ? '' : ' hidden'}>${ACCESSORIES.map(a => `<button type="button" data-acc="${a.id}" class="${a.id === look.acc ? 'on' : ''}">${esc(a.name)}</button>`).join('')}</div>`;
   };
   root.onclick = e => {
@@ -92,7 +97,7 @@ let showLobbyTab = () => {};
 function setupLobby() {
   const nameIn = $('#name-input');
   nameIn.value = profile.name;
-  const refresh = () => ($('#avatar-preview').src = avatarOf(profile));
+  const refresh = () => ($('#avatar-preview').src = faceOf(profile));
   refresh();
   let nameTimer = 0;
   nameIn.oninput = () => {
@@ -100,13 +105,13 @@ function setupLobby() {
     // let the admin dashboard see the name while they are still in the lobby
     clearTimeout(nameTimer); nameTimer = setTimeout(() => profile.name && analytics?.profileChanged(), 2000);
   };
-  const picker = characterPicker($('#char-pick'), profile, () => profileStore.set(profile));
+  const picker = characterPicker($('#char-pick'), profile, () => { profileStore.set(profile); refresh(); });
   colorRow($('#color-row'), c => { profile.color = c; refresh(); picker.render(); }, profile.color);
   $('#avatar-file').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    profile.avatar = await fileToAvatar(f); refresh();
+    profile.avatar = await fileToAvatar(f);
     if (profile.style === 'animal') profile.style = 'human'; // they picked a photo: show it
-    picker.render();
+    refresh(); picker.render();
   };
 
   // "new apartment" / "friend's apartment" tabs on the start card
@@ -332,7 +337,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     $('#people').innerHTML = ids.slice(0, 10).map(id => {
       const p = id === me ? profile : profileOf(id);
       const pl = players.get(id);
-      return `<img src="${esc(avatarOf({ ...p, name: p.name || '?' }))}" title="${esc((p.name || '...') + ' · ' + (pl ? statusOf(pl) : ''))}">`;
+      return `<img src="${esc(faceOf({ ...p, name: p.name || '?' }))}" title="${esc((p.name || '...') + ' · ' + (pl ? statusOf(pl) : ''))}">`;
     }).join('') + `<span class="count">${ids.length} في الشقة</span>`;
     const n = ids.length - 1;
     const cs = $('#conn-status');
@@ -602,7 +607,11 @@ async function enterRoom({ roomId, password, name, isNew }) {
     if (c === 'in') scene.zoom(0.8);
     if (c === 'out') scene.zoom(1.25);
     if (c === 'overview') { scene.toggleOverview(); syncCamButtons(); }
-    if (c === 'study') { scene.setStudyView(!scene.studyView); syncCamButtons(); }
+    if (c === 'study') {
+      if (!scene.studyView && roomAt(mine.x, mine.y).id !== 'study') toast('منظر المذاكرة بيشتغل وانت جوه أوضة المذاكرة', { icon: '📚' });
+      else scene.setStudyView(!scene.studyView);
+      syncCamButtons();
+    }
   };
 
   function syncCamButtons() {
@@ -752,6 +761,8 @@ async function enterRoom({ roomId, password, name, isNew }) {
       if (mine.path && Math.hypot(mine.x - bx, mine.y - by) < 0.01) { mine.path = null; pendingSeat = null; }
     }
     sendPos(false);
+    // the study view only makes sense inside the study: walking out turns it off
+    if (scene.studyView && roomAt(mine.x, mine.y).id !== 'study') { scene.setStudyView(false); syncCamButtons(); }
     // a jump lasts about half a second
     for (const p of players.values()) if (p.jump > 0) { p.jump += dt / 0.55; if (p.jump >= 1) p.jump = 0; }
 
@@ -820,11 +831,11 @@ function setupSettings({ onSave, onLeave }) {
   $('#settings-btn').onclick = () => {
     draft = { ...profile };
     $('#set-name').value = profile.name;
-    $('#set-avatar').src = avatarOf(profile);
-    const syncStyle = () => ($(`input[name=style][value=${lookOf(draft).style}]`).checked = true);
+    $('#set-avatar').src = faceOf(profile);
+    const syncStyle = () => { $(`input[name=style][value=${lookOf(draft).style}]`).checked = true; $('#set-avatar').src = faceOf(draft); };
     picker = characterPicker($('#set-char'), draft, syncStyle);
-    $$('input[name=style]').forEach(r => (r.onchange = () => { draft.style = r.value; picker.render(); }));
-    colorRow($('#set-colors'), c => { draft.color = c; if (!draft.avatar) $('#set-avatar').src = avatarOf(draft); picker.render(); }, profile.color);
+    $$('input[name=style]').forEach(r => (r.onchange = () => { draft.style = r.value; picker.render(); syncStyle(); }));
+    colorRow($('#set-colors'), c => { draft.color = c; picker.render(); syncStyle(); }, profile.color);
     $('#set-sound').checked = settings.sound;
     $('#set-notify').checked = settings.notify;
     $(`input[name=hear][value=${settings.hearMode}]`).checked = true;
@@ -835,8 +846,9 @@ function setupSettings({ onSave, onLeave }) {
   };
   $('#set-avatar-file').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
-    draft.avatar = await fileToAvatar(f); $('#set-avatar').src = draft.avatar;
-    picker?.render();
+    draft.avatar = await fileToAvatar(f);
+    if (draft.style === 'animal') draft.style = 'human'; // they picked a photo: show it
+    picker?.render(); $(`input[name=style][value=${draft.style}]`).checked = true; $('#set-avatar').src = faceOf(draft);
   };
   $('#settings-save').onclick = () => {
     draft.name = $('#set-name').value.trim() || profile.name;

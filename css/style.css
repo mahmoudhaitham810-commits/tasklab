@@ -645,8 +645,7 @@ body.touch.side-open .joystick, body.touch.side-open .jump-btn { display: none; 
 .char-pick { margin-top: 12px; }
 .ch-grid { display: grid; grid-template-columns: repeat(9, 1fr); gap: 6px; }
 .ch-tile { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px 2px 3px; border-radius: 10px; background: var(--bg2); border: 2px solid var(--edge); box-shadow: 0 2px 0 var(--edge); transition: transform .1s; min-width: 0; }
-.ch-tile img, .ch-tile > .ic { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 7px; }
-.ch-tile > .ic { padding: 18%; color: var(--muted); }
+.ch-tile img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 7px; }
 .ch-tile span { font-size: 11px; font-weight: 700; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .ch-tile:hover { transform: translateY(-1px); }
 .ch-tile.on { background: var(--card2); border-color: var(--accent); }

@@ -289,13 +289,12 @@ export function studyBuilders(kit) {
       m.rotation.x = -Math.PI / 2; m.position.y = 0.012; m.receiveShadow = true; g.add(m);
     },
 
-    floorlamp(g, W, D, f, api) {
+    floorlamp(g) {
       cyl(g, 0.16, 0.18, 0.03, '#2b2f3a'); cyl(g, 0.015, 0.015, 1.5, '#3a3530', 0, 0.03);
       const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.32, 24, 1, true), lampShade);
       sh.position.y = 1.62; g.add(sh);
       glow(g, 0, 1.55, 0, 1.6, 0.6);
       pool(g, 0, 0.006, 0, 2.2);
-      api.lamps?.push(g);
     },
   };
 }

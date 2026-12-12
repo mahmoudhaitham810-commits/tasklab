@@ -229,6 +229,7 @@ export function makeAnimalClass(Character, kit) {
       this.torso.scale.set(1 + breathe * 0.5, 1 + breathe, 1 + breathe * 0.5);
       this.tail.rotation.y = Math.sin(t * (p.moving ? 9 : 2)) * (p.moving ? 0.35 : 0.18);
 
+      this.tail.visible = p.pose !== 'sit'; // sitting, the tail would poke through the chair's back
       if (p.pose === 'sit') {
         this.body.position.set(0, 0.06, -0.08);
         for (const l of L) { l.hip.rotation.x = -Math.PI / 2; l.knee.rotation.x = Math.PI / 2 - 0.15; }

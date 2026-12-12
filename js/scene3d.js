@@ -51,8 +51,9 @@ function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 214748
 // ---------- floors (drawn on a canvas and used as a texture) ----------
 function drawFloor(c, r) {
   const { w, h } = r, R = rng(r.x * 7 + r.y * 13 + 1);
-  if (r.floor.includes('wood')) {
-    const base = { wood: ['#c99a6b', '#bb8b5c'], lightwood: ['#e4c49b', '#d7b48a'], darkwood: ['#8d6a4c', '#7d5c40'], walnut: ['#9a6a45', '#8a5d3b'] }[r.floor];
+  const planks = { wood: ['#c99a6b', '#bb8b5c'], lightwood: ['#e4c49b', '#d7b48a'], darkwood: ['#8d6a4c', '#7d5c40'], walnut: ['#9a6a45', '#8a5d3b'] }[r.floor];
+  if (planks) {
+    const base = planks;
     const ph = 22;
     for (let yy = 0, row = 0; yy < h; yy += ph, row++) {
       let xx = -(row % 3) * 40;
@@ -773,7 +774,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   envScene.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
   pmrem.dispose();
 
-  const api = { tv: null, share: null, chairs: new Map(), lamps: [] };
+  const api = { tv: null, share: null, chairs: new Map() };
   const pickables = [];
 
   // ground under the apartment
@@ -835,12 +836,12 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   const lid = new THREE.Mesh(new THREE.BoxGeometry(study.w * S + 0.4, 0.05, study.h * S + 0.4), new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
   lid.position.set((study.x + study.w / 2) * S, WALL_H + 0.08, (study.y + study.h / 2) * S);
   lid.castShadow = true; lid.raycast = () => {}; scene.add(lid);
-  for (const [x, y, h, i, d] of [[450, 330, 2.2, 9, 9], [120, 330, 1.6, 4, 6], [800, 330, 1.6, 4, 6], [854, 648, 1.7, 3, 5], [450, 90, 2.4, 2.5, 6]]) {
+  for (const [x, y, h, i, d] of [[450, 330, 2.3, 12, 10], [120, 330, 1.7, 6, 8], [800, 330, 1.7, 6, 8], [854, 648, 1.7, 4, 6], [450, 90, 2.4, 2.5, 6]]) {
     const l = new THREE.PointLight(y === 90 ? '#b8c8ff' : '#ffb466', quality === 'high' ? i : 0, d, 1.6);
     l.userData.on = i; l.position.set(x * S, h, y * S); scene.add(l); roomLights.push(l);
   }
-  // in low quality there are no point lights, so give the study a warm ambient instead
-  const studyAmbient = new THREE.PointLight('#ffbf80', quality === 'high' ? 0 : 6, 14, 1);
+  // a soft warm fill so the corners aren't black (stronger in low quality, where the lamps are off)
+  const studyAmbient = new THREE.PointLight('#ffbf80', quality === 'high' ? 2.5 : 6, 10, 1);
   studyAmbient.position.set(7.5, 2.6, 6); scene.add(studyAmbient);
 
   // marker for where you are walking + outline around the nearby object
@@ -856,7 +857,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   const camRay = new THREE.Ray(), hitP = new THREE.Vector3(), tgt = new THREE.Vector3(), dir = new THREE.Vector3();
   const camBoxes = walls.map(w => w.userData.box.clone().expandByScalar(0.18));
   const studyLook = new THREE.Vector3((study.x + study.w / 2) * S, 0.7, (study.y + study.h * 0.45) * S), studyPos = new THREE.Vector3();
-  const studyCam = { on: false, k: 0, yaw: 0, dist: 10.5, hidden: false };
+  const studyCam = { on: false, k: 0, yaw: 0, dist: 9.5, hidden: false };
   // the study's south wall, which the study view looks over (hidden while in that view)
   const studyWalls = walls.filter(w => { const b = w.userData.box; return b.min.z > (study.y + study.h) * S - 0.3 && b.max.z < (study.y + study.h) * S + 0.3 && b.max.x <= (study.x + study.w) * S + 0.2; });
   function updateCamera(dt, focus) {
@@ -1050,7 +1051,8 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   return {
     resize,
     pick,
-    get yaw() { return cam.yaw; },
+    // the direction the camera looks from, for walking with WASD relative to the screen
+    get yaw() { return studyCam.on ? studyCam.yaw : cam.yaw; },
     rotate(d) { if (studyCam.on) studyCam.yaw = Math.max(-0.7, Math.min(0.7, studyCam.yaw + d * 0.5)); else camGoal.yaw += d; },
     // put the camera behind the character (e.g. after sitting, so you see the desk)
     behind(angle) { let d = angle + Math.PI - camGoal.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camGoal.yaw += d; },
@@ -1061,7 +1063,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     get studyView() { return studyCam.on; },
     toggleOverview() { cam.overview = !cam.overview; if (cam.overview) studyCam.on = false; return cam.overview; },
     get overview() { return cam.overview; },
-    setQuality(q) { quality = q; renderer.shadowMap.enabled = q === 'high'; roomLights.forEach(l => (l.intensity = q === 'high' ? l.userData.on : 0)); hemi.intensity = q === 'high' ? 1.0 : 1.5; studyAmbient.intensity = q === 'high' ? 0 : 6; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => (m.needsUpdate = true)); }); resize(); },
+    setQuality(q) { quality = q; renderer.shadowMap.enabled = q === 'high'; roomLights.forEach(l => (l.intensity = q === 'high' ? l.userData.on : 0)); hemi.intensity = q === 'high' ? 1.0 : 1.5; studyAmbient.intensity = q === 'high' ? 2.5 : 6; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => (m.needsUpdate = true)); }); resize(); },
     frame({ players, meId, live, dt, now, focus, hint, pathEnd }) {
       overviewOn = cam.overview;
       for (const [id, ch] of chars) if (!players.has(id)) { ch.dispose(scene); chars.delete(id); }
