@@ -154,7 +154,7 @@ kbd { background: var(--card2); border-radius: 6px; padding: 0 6px; border: 1px 
 .float-cta { position: absolute; top: 78px; left: 50%; transform: translateX(-50%); animation: pulse 1s infinite alternate; z-index: 7; }
 @keyframes pulse { to { box-shadow: 0 0 0 10px rgba(91,141,239,0); transform: translateX(-50%) scale(1.04); } }
 
-.bottom-bar { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 7px; border-radius: 22px; z-index: 8; max-width: calc(100vw - 20px); }
+.bottom-bar { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); width: max-content; display: flex; align-items: center; gap: 4px; padding: 7px; border-radius: 22px; z-index: 8; max-width: calc(100vw - 20px); }
 .ctrl { position: relative; display: grid; place-items: center; min-width: 62px; height: 56px; padding: 0 6px; border-radius: 15px; line-height: 1.15; transition: background .15s, transform .1s; }
 .ctrl span { font-size: 21px; }
 .ctrl small { font-size: 11px; color: var(--muted); white-space: nowrap; }
@@ -315,7 +315,7 @@ body.touch.side-open .joystick, body.touch.side-open .jump-btn { display: none; 
   .hud-tr { top: var(--st); left: var(--sl); }
   .cam-ctrls, body.touch .cam-ctrls { top: calc(var(--st) + 54px); left: var(--sl); transform: none; flex-direction: row; padding: 4px; }
   /* the bar wraps into two rows of five, so nothing hides off screen */
-  .bottom-bar { left: var(--sl); right: var(--sr); transform: none; max-width: none; bottom: var(--sb); padding: 5px; gap: 2px; display: grid; grid-template-columns: repeat(5, 1fr); border-radius: 20px; }
+  .bottom-bar { left: var(--sl); right: var(--sr); transform: none; width: auto; max-width: none; bottom: var(--sb); padding: 5px; gap: 2px; display: grid; grid-template-columns: repeat(5, 1fr); border-radius: 20px; }
   .bottom-bar .sep { display: none; }
   .ctrl, .pop-wrap > .ctrl { min-width: 0; width: 100%; height: 50px; }
   .pop-wrap .pop { left: 0; transform: none; }
