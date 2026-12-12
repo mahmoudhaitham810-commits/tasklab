@@ -358,8 +358,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
         mine.path = null; pendingSeat = null; pendingPanel = null;
         Object.assign(mine, { x: PRESENTER_SPOT.x, y: PRESENTER_SPOT.y, angle: faceAngle(PRESENTER_SPOT.face), pose: null, seat: PRESENTER_SPOT.id, act: null, moving: false });
         sendPos(true);
-        // camera out in the room looking at you, a little towards the screen (right behind you is the wall)
-        scene.behind(faceAngle('e') - 0.3);
+        scene.behind(faceAngle('e')); // camera in the room, looking at you and the screen (behind you is the wall)
         showSeatBar(presentText(), '⏹ وقف العرض <kbd>X</kbd>');
         if (!media.hasMic) $('#mic-btn').click();       // they will want to talk while presenting
         else if (!media.micOn) toast('المايك مقفول. دوس M عشان صحابك يسمعوك 🎙️', { icon: '🎙️' });

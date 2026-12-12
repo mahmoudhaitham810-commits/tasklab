@@ -57,7 +57,7 @@ export const WALLS = [
   { x: 0, y: 0, w: T, h: 1600 }, { x: 2400 - T, y: 0, w: T, h: 1600 },
   ...hWall(720, T, 2400 - T, [[375, 525], [1225, 1375], [1975, 2125]]),
   ...hWall(900, T, 2400 - T, [[325, 475], [1075, 1225], [1625, 1775], [2075, 2225]]),
-  ...vWall(900, T, 712, [[280, 380]]),          // study <-> living: narrow, so the wall screen can be big
+  ...vWall(900, T, 712, [[280, 430]]),
   ...vWall(1700, T, 712, [[220, 520]]),          // kitchen is open to the living room
   ...vWall(800, 908, 1600 - T), ...vWall(1500, 908, 1600 - T), ...vWall(1900, 908, 1600 - T),
 ];
@@ -81,8 +81,8 @@ export const FURNITURE = [
   pc(130), pc(280), pc(430),
   desk(280, 200), desk(580, 200), desk(280, 440), desk(580, 440),
   plant(24, 650),
-  // big wall screen for screen sharing, filling the wall shared with the living room south of the door
-  { type: 'sharescreen', x: 868, y: 392, w: 24, h: 312, solid: true, hotspot: 'share', label: 'شاشة العرض' },
+  // big wall screen for screen sharing, on the wall shared with the living room
+  { type: 'sharescreen', x: 868, y: 470, w: 24, h: 220, solid: true, hotspot: 'share', label: 'شاشة العرض' },
   // ---- living room
   { type: 'rug', x: 1070, y: 150, w: 460, h: 400 },
   { type: 'tv', x: 1150, y: 18, w: 300, h: 30, solid: true, hotspot: 'screen', label: 'الشاشة' },
@@ -137,12 +137,12 @@ export const FURNITURE = [
 export const SEATS = [];
 FURNITURE.forEach((f, fi) => (f.seats || []).forEach((s, si) => { s.id = `${f.type}${fi}-${si}`; s.furniture = f; SEATS.push(s); }));
 
-// Where the person sharing their screen stands (north of the door, facing the room).
+// Where the person sharing their screen stands, next to the wall screen, facing the room.
 // It is not in the screen's seats list, so nobody can "sit" here by clicking the screen:
 // you only get here by starting a share. pose null = standing.
 export const SHARE_SCREEN = FURNITURE.find(f => f.type === 'sharescreen');
 export const SCREEN_CENTER = { x: SHARE_SCREEN.x + SHARE_SCREEN.w, y: SHARE_SCREEN.y + SHARE_SCREEN.h / 2 };
-export const PRESENTER_SPOT = { id: 'present', x: 856, y: 250, face: 'w', pose: null, exit: { x: 856, y: 250 }, furniture: SHARE_SCREEN };
+export const PRESENTER_SPOT = { id: 'present', x: 846, y: 450, face: 'w', pose: null, exit: { x: 846, y: 450 }, furniture: SHARE_SCREEN };
 SEATS.push(PRESENTER_SPOT);
 
 export const SPAWN = { x: 1200, y: 810 };
