@@ -115,6 +115,14 @@ kbd { background: var(--card2); border-radius: 6px; padding: 0 6px; border: 1px 
 .lobby-foot { color: var(--muted); font-size: 13px; text-align: center; margin: 20px 0 0; }
 @media (max-width: 640px) { .lobby-actions { grid-template-columns: 1fr; } .lobby-card { padding: 20px; } }
 @media (max-width: 900px) { #lobby { flex-direction: column; } .apt-sidebar { position: static; flex: none; margin: 0 0 16px; max-height: 300px; } }
+/* phones: the profile and "create" card comes first, the apartments list after it */
+@media (max-width: 900px) and (max-height: 500px), (max-width: 600px) {
+  #lobby { padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
+  .lobby-card { order: 1; margin: 0 auto; border-radius: 22px; }
+  .apt-sidebar { order: 2; margin: 16px 0 0; max-height: none; }
+  .apt-sidebar .recent { flex: none; }
+  .brand { margin-bottom: 16px; } .brand img { width: 52px; height: 52px; } .brand h1 { font-size: 26px; }
+}
 
 /* ---------- in the apartment (everything floats over the 3D scene) ---------- */
 #app { background: #1a1d2b; }
@@ -216,11 +224,11 @@ body.side-open .cam-ctrls { left: 398px; }
 @media (max-width: 860px) {
   .hud-tc, .move-hint, .cam-ctrls button[data-cam=left], .cam-ctrls button[data-cam=right] { display: none; }
   .hud-tl { padding: 6px 10px; } .apt b { max-width: 120px; } .conn { display: none; }
-  #invite-btn { font-size: 0; padding: 10px 12px; } #invite-btn::before { content: '➕'; font-size: 15px; }
+  #invite-btn { font-size: 0; padding: 0 12px; height: 42px; } #invite-btn::before { content: '➕'; font-size: 15px; }
   .pill { padding: 8px 10px; font-size: 13px; }
   .side { left: 8px; right: 8px; width: auto; top: auto; bottom: 84px; height: 55%; }
   body.side-open .cam-ctrls { left: 14px; }
-  .bottom-bar { gap: 0; padding: 5px; bottom: 8px; overflow-x: auto; justify-content: flex-start; }
+  .bottom-bar { gap: 0; padding: 5px; bottom: 8px; flex-wrap: wrap; justify-content: center; }
   .ctrl { min-width: 50px; height: 50px; } .ctrl small { font-size: 10px; } .sep { margin: 0 2px; }
   .vwin[data-mode=mini], .vwin[data-mode=min] { width: 220px; bottom: auto; top: 70px; right: 8px; }
   .vwin[data-mode=theater] { width: 96vw; }
@@ -243,6 +251,98 @@ body.touch .cam-ctrls { top: 70px; transform: none; flex-direction: row; }
 body.touch .cam-ctrls button[data-cam=left], body.touch .cam-ctrls button[data-cam=right] { display: none; }
 body.touch .move-hint { display: none; }
 body.touch.side-open .joystick, body.touch.side-open .jump-btn { display: none; }
+
+/* ---------- phones ----------
+   Two layouts: landscape (short screen) puts the joystick and jump button in
+   the bottom corners beside an icon-only bar; portrait wraps the bar into two
+   rows and lifts the joystick above it. env(safe-area-*) keeps everything
+   clear of the notch and the home indicator (needs viewport-fit=cover). */
+#stage {
+  --sl: max(10px, env(safe-area-inset-left)); --sr: max(10px, env(safe-area-inset-right));
+  --st: max(10px, env(safe-area-inset-top)); --sb: max(8px, env(safe-area-inset-bottom));
+}
+.pop { max-height: calc(100dvh - 90px); overflow-y: auto; }
+@media (max-width: 860px), (max-height: 500px) { .pop { background: rgba(22, 25, 38, .97); } }
+
+@media (max-height: 500px) and (orientation: landscape) {
+  .hud-tc, .move-hint, .cam-ctrls button[data-cam=left], .cam-ctrls button[data-cam=right], .conn { display: none; }
+  .hud-tl { top: var(--st); right: var(--sr); padding: 4px 10px; border-radius: 14px; gap: 8px; }
+  .tb-logo { width: 28px; } .apt b { font-size: 14px; max-width: 130px; }
+  .hud-tr { top: var(--st); left: var(--sl); gap: 6px; }
+  .hud-tr .icon-btn { width: 38px; height: 38px; border-radius: 12px; font-size: 16px; }
+  .pill { padding: 7px 12px; font-size: 13px; }
+  #invite-btn { font-size: 0; padding: 0 11px; height: 38px; } #invite-btn::before { content: '➕'; font-size: 15px; }
+  /* camera buttons: a small column on the right edge, under the apartment name */
+  .cam-ctrls, body.touch .cam-ctrls { left: auto; right: var(--sr); top: calc(var(--st) + 50px); transform: none; flex-direction: column; padding: 4px; border-radius: 14px; }
+  .cam-ctrls button { width: 34px; height: 34px; font-size: 15px; }
+  body.side-open .cam-ctrls { left: auto; }
+  /* icon-only bar between the joystick and the jump button */
+  .bottom-bar { bottom: var(--sb); padding: 4px; gap: 1px; border-radius: 18px; flex-wrap: nowrap; max-width: calc(100vw - 280px); overflow: visible; }
+  .ctrl { min-width: 40px; width: 40px; height: 40px; padding: 0; border-radius: 12px; }
+  .ctrl span { font-size: 19px; } .ctrl small { display: none; }
+  .ctrl .badge { top: -3px; left: -3px; }
+  .sep { height: 24px; margin: 0 2px; }
+  .pop { bottom: 50px; }
+  #goto-menu { grid-template-columns: 1fr 1fr; min-width: 260px; }
+  #hotspot-hint, #seat-bar { bottom: calc(var(--sb) + 54px); padding-top: 6px; padding-bottom: 6px; font-size: 14px; }
+  #seat-bar { padding-inline-start: 14px; } #seat-bar .btn { padding: 6px 12px; }
+  .float-cta { top: calc(var(--st) + 50px); }
+  .joystick { left: calc(var(--sl) + 6px); bottom: var(--sb); width: 108px; height: 108px; }
+  .jump-btn { right: calc(var(--sr) + 10px); bottom: calc(var(--sb) + 14px); width: 58px; height: 58px; font-size: 24px; }
+  /* panel: full height on the left (it hides the joystick while open) */
+  .side { left: var(--sl); right: auto; top: var(--st); bottom: calc(var(--sb) + 54px); width: min(380px, 56vw); height: auto; z-index: 9; }
+  .side-head { padding: 8px 12px 6px; } .panel { padding: 10px 12px 14px; }
+  /* floating windows: small, placed where they cover the least */
+  .vwin[data-mode=mini], .vwin[data-mode=min] { top: calc(var(--st) + 50px); bottom: auto; right: calc(var(--sr) + 52px); width: min(220px, calc((100dvh - 160px) * 1.6)); }
+  .vwin[data-mode=theater] { width: min(96vw, calc((100dvh - 60px) * 1.7)); transform: translate(-50%, -50%); }
+  .swin[data-mode=side] { top: calc(var(--st) + 50px); left: var(--sl); right: auto; width: min(240px, calc((100dvh - 160px) * 1.6)); }
+  .share-card { top: calc(var(--st) + 50px); left: var(--sl); right: auto; width: 270px; grid-template-columns: 96px 1fr; align-items: center; padding: 8px; gap: 6px 10px; }
+  .share-card .sc-thumb { font-size: 22px; border-radius: 8px; }
+  .share-card .sc-text small { display: none; }
+  .share-card .sc-watch { grid-column: 1 / -1; padding: 6px 12px; }
+  .apt-menu { top: calc(var(--st) + 50px); right: var(--sr); max-height: calc(100dvh - 70px); }
+  #toasts { top: calc(var(--st) + 50px); }
+}
+/* very narrow landscape phones: the bar no longer fits between the corners */
+@media (max-height: 500px) and (orientation: landscape) and (max-width: 700px) {
+  .bottom-bar { max-width: calc(100vw - 20px); }
+  .joystick { bottom: calc(var(--sb) + 52px); width: 96px; height: 96px; }
+  .jump-btn { bottom: calc(var(--sb) + 64px); }
+}
+
+@media (max-width: 600px) and (orientation: portrait) {
+  .hud-tl { top: var(--st); right: var(--sr); }
+  .hud-tr { top: var(--st); left: var(--sl); }
+  .cam-ctrls, body.touch .cam-ctrls { top: calc(var(--st) + 54px); left: var(--sl); transform: none; flex-direction: row; padding: 4px; }
+  /* the bar wraps into two rows of five, so nothing hides off screen */
+  .bottom-bar { left: var(--sl); right: var(--sr); transform: none; max-width: none; bottom: var(--sb); padding: 5px; gap: 2px; display: grid; grid-template-columns: repeat(5, 1fr); border-radius: 20px; }
+  .bottom-bar .sep { display: none; }
+  .ctrl, .pop-wrap > .ctrl { min-width: 0; width: 100%; height: 50px; }
+  .pop-wrap .pop { left: 0; transform: none; }
+  .pop.emojis { width: 210px; }
+  #goto-menu { min-width: 200px; }
+  #hotspot-hint, #seat-bar { bottom: calc(var(--sb) + 122px); max-width: calc(100vw - 20px); }
+  #seat-text { overflow: hidden; text-overflow: ellipsis; }
+  .joystick { left: calc(var(--sl) + 8px); bottom: calc(var(--sb) + 176px); width: 112px; height: 112px; }
+  .jump-btn { right: calc(var(--sr) + 12px); bottom: calc(var(--sb) + 192px); }
+  .side { left: var(--sl); right: var(--sr); top: auto; bottom: calc(var(--sb) + 122px); height: min(60dvh, calc(100dvh - 200px)); width: auto; }
+  .vwin[data-mode=mini], .vwin[data-mode=min] { top: calc(var(--st) + 54px); right: var(--sr); width: min(210px, 54vw); }
+  /* watching a shared screen: full width at the top; the music window moves below it */
+  .swin[data-mode=side] { top: calc(var(--st) + 54px); left: var(--sl); right: var(--sr); width: auto; }
+  #stage:has(#screen-win[data-mode=side]:not([hidden])) #video-win:is([data-mode=mini], [data-mode=min]) { top: calc(var(--st) + 98px + (100vw - 20px) * .5625); }
+  /* "X is sharing" card: one compact row above the joystick */
+  .share-card { top: auto; bottom: calc(var(--sb) + 300px); left: var(--sl); right: var(--sr); width: auto; grid-template-columns: 96px 1fr auto; align-items: center; padding: 8px; gap: 10px; }
+  .share-card .sc-thumb { font-size: 22px; border-radius: 8px; }
+  .share-card .sc-text small { display: none; }
+  .share-card .sc-watch { padding: 8px 12px; }
+  #toasts { top: calc(var(--st) + 54px); }
+}
+
+/* dialogs on small screens: less padding, always scrollable */
+@media (max-height: 500px), (max-width: 600px) {
+  .dlg { padding: 16px 18px; border-radius: 20px; max-height: calc(100dvh - 20px); overflow-y: auto; }
+  .dlg h2 { font-size: 20px; margin-bottom: 8px; }
+}
 
 /* ---------- tasks ---------- */
 .who { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
@@ -346,6 +446,7 @@ body.touch.side-open .joystick, body.touch.side-open .jump-btn { display: none; 
   .hud-tl { padding: 8px 12px; }
   .hud-tr { gap: 6px; }
   .hud-tr .icon-btn { width: 38px; height: 38px; }
+  #invite-btn { height: 38px; padding: 0 10px; }
   .pill { padding: 9px 12px; }
 }
 
@@ -388,3 +489,22 @@ body.touch.side-open .joystick, body.touch.side-open .jump-btn { display: none; 
 @keyframes call-in { from { opacity: 0; transform: translate(-50%, -14px); } }
 @keyframes ring { 0%, 100% { box-shadow: 0 0 0 0 rgba(91,141,239,.6); } 50% { box-shadow: 0 0 0 8px rgba(91,141,239,0); } }
 @media (max-width: 480px) { .friend-row .btn.small { padding: 6px 8px; font-size: 13px; } .my-id code { font-size: 18px; letter-spacing: 1px; } }
+
+/* ---------- install app ---------- */
+.brand { flex-wrap: wrap; }
+.install-btn { margin-inline-start: auto; display: flex; align-items: center; gap: 8px; padding: 6px 14px 6px 8px; border-radius: 14px; border-color: rgba(91,141,239,.45); background: rgba(91,141,239,.12); }
+.install-btn img, .install-row img { width: 28px; height: 28px; border-radius: 8px; filter: none; }
+.install-row { display: flex; align-items: center; justify-content: center; gap: 10px; }
+#install-hud { padding: 0; display: grid; place-items: center; }
+#install-hud img { width: 26px; height: 26px; border-radius: 7px; }
+@media (max-width: 860px), (max-height: 500px) { #install-hud { display: none; } }
+.install-head { display: flex; align-items: center; gap: 14px; }
+.install-head img { width: 56px; height: 56px; border-radius: 14px; flex: none; }
+.install-head h2 { margin: 0 0 2px; }
+.install-head .hint { margin: 0; }
+.install-dlg p { line-height: 1.8; }
+.steps { list-style: none; padding: 0; margin: 12px 0; display: grid; gap: 8px; counter-reset: s; }
+.steps li { display: flex; align-items: center; gap: 12px; background: var(--bg2); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; line-height: 1.7; font-size: 14.5px; counter-increment: s; }
+.steps li i { font-style: normal; flex: none; width: 36px; height: 36px; border-radius: 10px; background: var(--card2); display: grid; place-items: center; font-size: 18px; position: relative; }
+.steps li i::after { content: counter(s); position: absolute; top: -6px; right: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--primary); color: #fff; font-size: 11px; font-weight: 800; display: grid; place-items: center; }
+.steps b { color: #fff; }
