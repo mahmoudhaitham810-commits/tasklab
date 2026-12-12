@@ -1,9 +1,14 @@
 // ============================================================
-//  avatar.js: shrink the photo to 64x64 so it travels fast to everyone
+//  avatar.js: shrink the photo so it travels fast to everyone
 // ============================================================
 
-// crop the biggest centred square and scale it down to a small JPEG (about 3-5 KB)
-export function fileToAvatar(file, size = 64) {
+// The photo is sent to everyone in the apartment and to the admin dashboard, which
+// accepts at most 12000 characters. 128x128 is sharp enough for the face on the
+// character (64x64 looked smeared); we lower the JPEG quality until it fits.
+const MAX_CHARS = 11500;
+
+// crop the biggest centred square and scale it down to a small JPEG
+export function fileToAvatar(file, size = 128) {
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => {
@@ -14,7 +19,11 @@ export function fileToAvatar(file, size = 64) {
       c.imageSmoothingQuality = 'high';
       c.drawImage(img, (img.width - m) / 2, (img.height - m) / 2, m, m, 0, 0, size, size);
       URL.revokeObjectURL(img.src);
-      resolve(cv.toDataURL('image/jpeg', 0.82));
+      let url = '';
+      for (const q of [0.9, 0.82, 0.74, 0.66, 0.58, 0.5]) { url = cv.toDataURL('image/jpeg', q); if (url.length <= MAX_CHARS) break; }
+      // a very busy photo can still be too big: fall back to the old 64x64 size
+      if (url.length > MAX_CHARS && size > 64) return fileToAvatar(file, 64).then(resolve, reject);
+      resolve(url);
     };
     img.onerror = reject;
     img.src = URL.createObjectURL(file);

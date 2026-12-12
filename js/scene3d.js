@@ -10,7 +10,7 @@ import { GLTFLoader, cloneSkinned } from './vendor/three-addons.js';
 import { WORLD, ROOMS, WALLS, FURNITURE, PX_PER_M, WALL_H } from './config.js';
 
 const S = 1 / PX_PER_M;               // pixels -> meters
-const SCREEN_W = 3.5, SCREEN_H = SCREEN_W * 9 / 16; // the wall screen for screen sharing, in meters
+const SCREEN_W = 4.6, SCREEN_H = SCREEN_W * 9 / 16; // the wall screen for screen sharing, in meters
 const FACE = { s: 0, n: Math.PI, e: Math.PI / 2, w: -Math.PI / 2 };
 export const faceAngle = f => FACE[f] ?? 0;
 
@@ -188,14 +188,15 @@ const BUILD = {
   // It shows a live screen share, a preview picture, or an idle card.
   sharescreen(g, W, D, f, api) {
     const wall = W / 2;                          // the wall is on the +x side of this footprint
-    box(g, 0.06, 2.05, D, '#0d0f14', wall - 0.05, 0.72, 0);   // bezel
-    box(g, 0.05, 0.06, D * 0.5, '#23262f', wall - 0.08, 0.6, 0); // soundbar
+    const bottom = 0.27, bezelH = SCREEN_H + 0.13;               // bottom edge of the bezel, its height
+    box(g, 0.06, bezelH, SCREEN_W + 0.16, '#0d0f14', wall - 0.05, bottom, 0);   // bezel
+    box(g, 0.05, 0.06, SCREEN_W * 0.45, '#23262f', wall - 0.08, 0.14, 0);       // soundbar
     const tex = canvasTex(768, 432);
     const m = new THREE.MeshBasicMaterial({ map: tex, toneMapped: false });
     const scr = new THREE.Mesh(new THREE.PlaneGeometry(SCREEN_W, SCREEN_H), m);
-    scr.rotation.y = -Math.PI / 2; scr.position.set(wall - 0.084, 0.72 + 2.05 / 2, 0); g.add(scr);
+    scr.rotation.y = -Math.PI / 2; scr.position.set(wall - 0.084, bottom + bezelH / 2, 0); g.add(scr);
     const led = new THREE.Mesh(new THREE.CircleGeometry(0.035, 16), new THREE.MeshBasicMaterial({ color: '#3a3f55' }));
-    led.rotation.y = -Math.PI / 2; led.position.set(wall - 0.09, 0.745, D / 2 - 0.12); g.add(led); // red while someone is sharing
+    led.rotation.y = -Math.PI / 2; led.position.set(wall - 0.09, bottom + 0.035, SCREEN_W / 2 - 0.05); g.add(led); // red while someone is sharing
     api.share = { tex, mat: m, mesh: scr, led, video: null, videoTex: null, key: null };
   },
   speaker(g, W, D) {
@@ -643,7 +644,8 @@ class HumanCharacter extends Character {
     if (this.img === img) return;
     this.img = img;
     const apply = () => {
-      const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
+      const t = new THREE.Texture(img); t.colorSpace = THREE.SRGBColorSpace;
+      t.anisotropy = 4; t.needsUpdate = true; // stays sharp when you look at the face from the side
       this.photoTex?.dispose();
       this.photoTex = t;
       if (!this.videoTex) { this.faceMat.map = t; this.faceMat.needsUpdate = true; }
