@@ -3,6 +3,7 @@
 //  Adding a game? Create a state in net.js and put its UI here.
 // ============================================================
 import { $, esc } from './ui.js';
+import { icon } from './icons.js';
 import { play, toast } from './notify.js';
 
 const LINES = [[0, 1, 2], [3, 4, 5], [6, 7, 8], [0, 3, 6], [1, 4, 7], [2, 5, 8], [0, 4, 8], [2, 4, 6]];
@@ -18,7 +19,7 @@ export function createGames(net, { myName, myRoom }) {
   el.innerHTML = `
     <div class="locked callout">🎮 الألعاب في أوضة البريك بس! امشي لهناك وارجع افتح الألعاب.</div>
     <div class="games">
-      <div class="game-tabs row gap"><button class="chip active" data-g="xo">❌⭕ XO</button><button class="chip" data-g="react">⚡ مين أسرع</button></div>
+      <div class="game-tabs row gap"><button class="chip active" data-g="xo">${icon('gamepad-2')}XO</button><button class="chip" data-g="react">${icon('timer')}مين أسرع</button></div>
       <div class="game" data-game="xo">
         <div class="xo-players row gap center"></div>
         <div class="xo-board"></div>
@@ -72,11 +73,11 @@ export function createGames(net, { myName, myRoom }) {
     const seatBtn = k => {
       const p = s[k], mine = p?.id === me;
       return `<button class="seat ${k} ${mine ? 'mine' : ''} ${s.turn === k && !w ? 'turn' : ''}" data-seat="${k}">
-        <b>${k === 'x' ? '❌' : '⭕'}</b> ${p ? esc(p.name) + (mine ? ' (انت)' : '') : 'اقعد هنا'}</button>`;
+        <b class="mark-${k}">${k.toUpperCase()}</b> ${p ? esc(p.name) + (mine ? ' (انت)' : '') : 'اقعد هنا'}</button>`;
     };
     $('.xo-players', el).innerHTML = seatBtn('x') + '<span class="vs">VS</span>' + seatBtn('o');
     $('.xo-board', el).innerHTML = [...s.b].map((c, i) =>
-      `<button data-cell="${i}" class="${w?.line.includes(i) ? 'win' : ''}">${c === 'x' ? '❌' : c === 'o' ? '⭕' : ''}</button>`).join('');
+      `<button data-cell="${i}" class="${w?.line.includes(i) ? 'win' : ''}">${c ? `<b class="mark-${c}">${c.toUpperCase()}</b>` : ''}</button>`).join('');
     let st;
     if (!s.x || !s.o) st = 'محتاجين لاعبين اتنين. دوس "اقعد هنا" 👆';
     else if (w?.mark === 'draw') st = 'تعادل 🤝';

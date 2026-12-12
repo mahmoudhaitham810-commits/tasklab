@@ -600,3 +600,43 @@ body.touch.side-open .joystick, body.touch.side-open .jump-btn { display: none; 
 .task.ro .chk .ic { width: 11px; height: 11px; }
 .task .del .ic { width: 15px; height: 15px; }
 .now-title .ic { width: 16px; height: 16px; color: var(--accent); margin-inline-end: 6px; }
+
+/* ---------- details from the Google Stitch pass ---------- */
+.btn.red { background: var(--red); color: #fff; }
+.chip { display: inline-flex; align-items: center; gap: 6px; }
+.chip .ic { width: 16px; height: 16px; }
+
+/* title screen: two stacked panels on the side, card titles with a subtitle and a divider */
+.ts-side { width: min(340px, 100%); display: grid; gap: 16px; align-self: center; }
+.title-screen .ts-side .apt-sidebar { width: 100%; }
+.card-title { justify-content: space-between; padding-bottom: 10px; border-bottom: 2px solid var(--edge); }
+.card-title > span { display: flex; align-items: center; gap: 8px; }
+.card-title small { font-family: 'Cairo', sans-serif; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+.ts-feats { margin: 0; padding: 14px 16px; border-top: 3px solid var(--edge); }
+.title-screen .recent { gap: 8px; padding: 2px 2px 6px; }
+/* apartments look like save slots: raised tiles with a chevron */
+.title-screen .recent-item { background: var(--card2); border-color: var(--edge); box-shadow: inset 0 -3px 0 rgba(0,0,0,.2), 0 3px 0 var(--edge); }
+.title-screen .recent-item:hover { background: #3b4380; }
+.recent-item .go { display: grid; place-items: center; color: var(--muted); }
+.recent-item .go .ic { width: 16px; height: 16px; transform: rotate(90deg); }
+.apt-menu .recent-item .go { display: none; }
+
+/* in the apartment */
+#hotspot-hint { background: var(--card); color: var(--accent); }
+#hotspot-hint kbd { background: var(--accent); color: #2b1d00; }
+.cam-ctrls { gap: 6px; }
+.cam-ctrls button { background: var(--card2); border-color: var(--edge); box-shadow: 0 2px 0 var(--edge); }
+.pill > span[dir=ltr] { font-family: var(--title); font-weight: 400; font-size: 19px; line-height: 1; }
+.timer-ring .fg { stroke-width: 11; }
+.timer-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.task:not(.ro) { background: var(--card2); box-shadow: 0 3px 0 var(--edge); }
+.task.done .chk { color: #fff; }
+.msg b { color: var(--accent); }
+.xo-board button { background: var(--card2); }
+.mark-x, .mark-o { font-family: var(--title); font-weight: 400; font-size: 1em; line-height: 1; text-shadow: 0 3px 0 var(--edge); }
+.mark-x { color: var(--accent); }
+.mark-o { color: var(--primary2); }
+.seat .mark-x, .seat .mark-o { font-size: 20px; margin-inline-end: 4px; }
+/* settings rows sit in wells, like the Stitch dialog */
+.dlg .switch { background: var(--bg2); border: 2px solid var(--edge); border-radius: 12px; padding: 8px 12px; margin-top: 8px; }
+@media (max-width: 860px) { .ts-side { width: 100%; max-width: 520px; margin: 0 auto; } }

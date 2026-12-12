@@ -40,8 +40,8 @@ export function createMusic(net, { myName }) {
     <div class="now">
       <div class="now-title muted">مفيش حاجة شغالة. دوّر على أغنية</div>
       <div class="row gap center">
-        <button class="btn" data-a="toggle" title="شغّل / وقّف">${icon('play')}${icon('pause')}</button>
-        <button class="btn ghost" data-a="stop">${icon('square')}وقّف للكل</button>
+        <button class="btn primary" data-a="toggle" title="شغّل / وقّف">${icon('play')}${icon('pause')}</button>
+        <button class="btn red" data-a="stop">${icon('square')}وقّف للكل</button>
       </div>
       <label class="row gap vol">${icon('volume-1')}<input type="range" min="0" max="100" class="grow" data-k="vol">${icon('volume-2')}</label>
       <label class="switch"><input type="checkbox" data-k="on"> <span>أسمع المزيكا (ليا أنا بس)</span></label>
