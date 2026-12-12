@@ -18,7 +18,9 @@ import { openRoom, randomId } from './net.js';
 import { friendStore, FRIEND_ID_RE } from './store.js';
 import { notify, toast } from './notify.js';
 import { $, esc } from './ui.js';
+import { MAX_PEOPLE } from './config.js';
 
+const MAX_PICK = MAX_PEOPLE - 1;   // you plus the friends you pick
 const INVITE_TTL = 15 * 60 * 1000;   // a summon to an offline friend waits up to 15 minutes
 const KEY_RE = /^[a-z0-9]{16,40}$/;
 const ROOM_RE = /^[\w-]{4,64}$/;
@@ -31,6 +33,32 @@ export function normalizeId(text) {
   return FRIEND_ID_RE.test(id) ? id : null;
 }
 
+// Search text in a form that ignores how a name was typed: أحمد = احمد = إحمد,
+// هدى = هدي, فاطمة = فاطمه, مُحَمَّد = محمد, any letter case,
+// and Arabic digits (٣) count the same as 3.
+export function searchKey(text) {
+  return String(text ?? '')
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED\u0640]/g, '') // tashkeel and tatweel (ـ)
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/[ىئ]/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/[\u0660-\u0669]/g, d => String(d.charCodeAt(0) - 0x0660))
+    .replace(/[\u06F0-\u06F9]/g, d => String(d.charCodeAt(0) - 0x06F0))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+// every word of the query has to appear somewhere in the name or the ID
+export function matches(query, ...fields) {
+  const words = searchKey(query).split(' ').filter(Boolean);
+  if (!words.length) return true;
+  const hay = fields.map(searchKey).join(' ');
+  const hayId = hay.replace(/[^a-z0-9]/g, '');  // "7ed abc" finds 7ED-ABC234
+  return words.every(w => hay.includes(w) || (/^[a-z0-9-]+$/.test(w) && hayId.includes(w.replace(/-/g, ''))));
+}
+
 const cleanName = n => String(n ?? '').trim().slice(0, 24);
 const cleanColor = c => (/^#[0-9a-f]{6}$/i.test(c) ? c : '#5b8def');
 const cleanAvatar = a => (typeof a === 'string' && a.length < 40000 && /^data:image\/(png|jpe?g|webp|gif);base64,/.test(a) ? a : null);
@@ -38,7 +66,7 @@ const cleanAvatar = a => (typeof a === 'string' && a.length < 40000 && /^data:im
 // send without crashing when the peer is already gone
 const tx = (action, data, target) => action.send(data, target ? { target } : {}).catch(() => {});
 
-export function createFriends({ getProfile, onJoin, avatarOf }) {
+export function createFriends({ getProfile, onJoin, avatarOf, isFull = () => false }) {
   let myId = friendStore.myId();
   let friends = friendStore.friends();     // { id, name, color, avatar, key, status: 'pending' | 'friend', at }
   let requests = friendStore.requests();   // incoming: { id, name, color, avatar, key, at }
@@ -202,19 +230,72 @@ export function createFriends({ getProfile, onJoin, avatarOf }) {
   }
 
   // ---------------- summon ----------------
+  // sends the summon; returns 'sent' (they are online now), 'queued' or null
+  function sendSummon(id) {
+    const f = byId(id);
+    if (!f || f.status !== 'friend' || !place) return null;
+    const invite = { roomId: place.roomId, password: place.password, name: cleanName(place.name) };
+    const L = links.get(f.key);
+    if (online.has(id) && L?.peers.size) { tx(L.invite, invite, [...L.peers]); return 'sent'; }
+    queued.set(id, { invite, at: Date.now() });
+    return 'queued';
+  }
   function summon(id) {
     const f = byId(id);
     if (!f || f.status !== 'friend') return;
     if (!place) { toast('ادخل شقة الأول، وبعدين استدعي صحابك ليها', { icon: '🏠' }); return; }
-    const invite = { roomId: place.roomId, password: place.password, name: cleanName(place.name) };
-    const L = links.get(f.key);
-    if (online.has(id) && L?.peers.size) {
-      tx(L.invite, invite, [...L.peers]);
-      toast(`بعتنا لـ${f.name} إنك عايزه 📣`, { icon: '📣', kind: 'green' });
-    } else {
-      queued.set(id, { invite, at: Date.now() });
-      toast(`${f.name} مش فاتح دلوقتي. لو فتح خلال ربع ساعة والتطبيق مفتوح عندك هيوصله الاستدعاء`, { icon: '⏳' });
+    if (isFull()) { toast('الشقة مليانة دلوقتي، مفيش مكان لحد كمان 🚪', { icon: '⚠️', kind: 'red' }); return; }
+    if (sendSummon(id) === 'sent') toast(`بعتنا لـ${f.name} إنك عايزه 📣`, { icon: '📣', kind: 'green' });
+    else toast(`${f.name} مش فاتح دلوقتي. لو فتح خلال ربع ساعة والتطبيق مفتوح عندك هيوصله الاستدعاء`, { icon: '⏳' });
+  }
+  // the friends picked when making an apartment: one summary toast instead of one each
+  function summonMany(ids) {
+    const sent = [], waiting = [];
+    for (const id of ids) {
+      const r = sendSummon(id), name = byId(id)?.name;
+      if (r === 'sent') sent.push(name); else if (r === 'queued') waiting.push(name);
     }
+    const list = names => names.length > 3 ? `${names.slice(0, 3).join('، ')} و${names.length - 3} كمان` : names.join(' و');
+    if (sent.length) toast(`بعتنا الاستدعاء لـ${list(sent)} 📣`, { icon: '📣', kind: 'green' });
+    if (waiting.length === 1) toast(`${waiting[0]} مش فاتح دلوقتي. لو فتح خلال ربع ساعة هيوصله الاستدعاء`, { icon: '⏳' });
+    else if (waiting.length) toast(`${list(waiting)} مش فاتحين دلوقتي. لو فتحوا خلال ربع ساعة هيوصلهم الاستدعاء`, { icon: '⏳' });
+  }
+
+  // ---------------- picking friends before making an apartment ----------------
+  // Resolves with the chosen friend ids ([] = nobody), or null if they went back.
+  const pickDlg = $('#pick-dlg');
+  let picked = new Set();
+  function renderPick() {
+    const q = $('#pick-search').value;
+    const all = friends.filter(f => f.status === 'friend')
+      .sort((a, b) => (online.has(b.id) - online.has(a.id)) || a.name.localeCompare(b.name, 'ar'));
+    const shown = all.filter(f => matches(q, f.name, f.id));
+    $('#pick-list').innerHTML = shown.map(f => {
+      const on = online.has(f.id), sel = picked.has(f.id);
+      return `<label class="friend-row pick ${on ? 'online' : ''} ${sel ? 'sel' : ''}" data-id="${esc(f.id)}">
+        <span class="av"><img src="${esc(avatarOf(f))}" alt=""><i></i></span>
+        <div class="meta"><b dir="auto">${esc(f.name)}</b>${statusLine(f)}</div>
+        <input type="checkbox" ${sel ? 'checked' : ''}>
+      </label>`;
+    }).join('') || `<div class="empty">مفيش حد اسمه «<span dir="auto">${esc(q.trim())}</span>» في أصحابك</div>`;
+    const n = picked.size;
+    $('#pick-go').textContent = n ? `🏠 ادخل وابعت لـ ${n}` : '🏠 ادخل الشقة';
+    $('#pick-msg').textContent = n >= MAX_PICK ? `اخترت ${n} وانت معاهم، كده الشقة كملت (${MAX_PICK + 1} بالكتير)` : '';
+  }
+  function pick() {
+    const list = friends.filter(f => f.status === 'friend');
+    if (!list.length) return Promise.resolve([]); // no friends yet: nothing to choose, go straight in
+    picked = new Set();
+    $('#pick-search').value = '';
+    pickDlg.showModal();
+    renderPick();
+    $('#pick-search').focus();
+    return new Promise(resolve => {
+      const done = val => { pickDlg.onclose = null; if (pickDlg.open) pickDlg.close(); resolve(val); };
+      $('#pick-go').onclick = () => done([...picked].filter(id => byId(id)?.status === 'friend'));
+      $('#pick-cancel').onclick = () => done(null);
+      pickDlg.onclose = () => done(null); // Esc
+    });
   }
   // ask a friend to let me into the apartment they are in
   function knock(id) {
@@ -263,6 +344,7 @@ export function createFriends({ getProfile, onJoin, avatarOf }) {
     return `<span class="st on">أونلاين · ${o.where ? `في «<span dir="auto">${esc(o.where)}</span>»` : 'في الصفحة الرئيسية'}</span>`;
   }
   function render() {
+    if (pickDlg.open) renderPick(); // a friend came online while choosing
     // the red badge on the friends buttons = requests waiting for me
     for (const b of document.querySelectorAll('[data-friends] .badge')) { b.textContent = requests.length; b.hidden = !requests.length; }
     for (const b of document.querySelectorAll('[data-friends] .on-count')) { b.textContent = online.size ? `${online.size} أونلاين` : ''; }
@@ -306,6 +388,16 @@ export function createFriends({ getProfile, onJoin, avatarOf }) {
       if (res.ok) $('#add-friend-input').value = '';
     };
     $('#add-friend-btn').onclick = send;
+    $('#pick-search').oninput = renderPick;
+    $('#pick-search').onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
+    $('#pick-list').onchange = e => {
+      const row = e.target.closest('[data-id]'); if (!row) return;
+      const id = row.dataset.id;
+      if (!e.target.checked) picked.delete(id);
+      else if (picked.size >= MAX_PICK) { e.target.checked = false; toast(`الشقة بتساع ${MAX_PICK + 1} بس، يعني تعزم ${MAX_PICK} بالكتير`, { icon: '🚪' }); }
+      else picked.add(id);
+      renderPick();
+    };
     $('#add-friend-input').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); send(); } };
     $('#friends-lists').onclick = e => {
       const btn = e.target.closest('[data-act]'); if (!btn) return;
@@ -371,6 +463,7 @@ export function createFriends({ getProfile, onJoin, avatarOf }) {
       render();
     },
     profileChanged() { this.setPlace(place); },
+    pick, summonMany,
     add, accept, summon, // used by tests
     debug: () => ({ myId, friends, requests, online: [...online.keys()] }),
   };

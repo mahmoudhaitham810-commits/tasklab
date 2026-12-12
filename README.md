@@ -17,10 +17,13 @@ It runs entirely in the browser. There is no backend, no database and no account
 - **Task lists.** Everyone writes their own tasks and sees everyone else's progress. Finishing a task notifies the room.
 - **Voice and video.** Optional mic and camera. By default you only hear people in the same room.
 - **Watch party.** Play a YouTube video and it plays in sync for everyone. Sit on the sofa and it goes big.
+- **Room size limit without a server.** Nothing can stop a browser from joining, so each newcomer checks for itself. Every person publishes a small `door` state: whether they are in yet, when they were let in, and who they are connected to (two people in a room are not always connected directly, so this passes the count along). A newcomer waits a few seconds to find everyone, then goes back to the lobby if 8 are already inside. If two people were let in at the same time and the room went over, whoever was let in last leaves. Add `?test&max=3` to try it with fewer tabs.
+
 - **Screen sharing.** A big screen on the study room wall. Press *Share screen* and your screen shows up on it, like in a Zoom meeting. You stand next to the screen and can switch to any other tab or app while it keeps sharing. Everyone else gets a live preview card; pressing *Watch* swivels their study chair to face the wall and opens the video, which can go full screen. Your mic works as usual, and the presenter and the people watching always hear each other, even from another room.
 - **Break room games:** tic-tac-toe and a reaction-speed game.
 - **Chat**, emoji reactions and join notifications.
-- **Invite links.** Create an apartment, share the link, and friends can join at any time. Your apartments are listed in a sidebar so you can switch between them.
+- **Invite links.** Create an apartment, share the link, and friends can join at any time. Your apartments are listed in a sidebar so you can switch between them. When you create one you can pick friends from a searchable list (it ignores أ/ا, ة/ه, ى/ي, tashkeel and letter case) and they get a summon as soon as you're in.
+- **Up to 8 people per apartment.** Everyone is connected to everyone, so the limit keeps voice and video smooth. A 9th person is sent back to the lobby with a message.
 - **Friends.** Every device gets a short friend ID like `7ED-K4P9QZ`. Add someone by their ID once, and from then on you can see when they're online, which apartment they're in, and summon them to yours with one click (or knock to join theirs). No accounts and no database.
 - Works on phones with an on-screen joystick.
 

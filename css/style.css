@@ -112,7 +112,6 @@ kbd { background: var(--card2); border-radius: 6px; padding: 0 6px; border: 1px 
 .apt-menu { position: absolute; top: 84px; right: 16px; z-index: 20; width: 290px; max-height: 60vh; border-radius: 18px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
 .apt-menu h4 { margin: 2px 6px 4px; color: var(--muted); font-size: 13px; font-weight: 600; }
 @media (hover: none) { .recent-item .x { opacity: 1; } }
-.lobby-foot { color: var(--muted); font-size: 13px; text-align: center; margin: 20px 0 0; }
 @media (max-width: 640px) { .lobby-actions { grid-template-columns: 1fr; } .lobby-card { padding: 20px; } }
 @media (max-width: 900px) { #lobby { flex-direction: column; } .apt-sidebar { position: static; flex: none; margin: 0 0 16px; max-height: 300px; } }
 
@@ -377,6 +376,11 @@ body.touch.side-open .joystick, body.touch.side-open .jump-btn { display: none; 
 .friend-row .meta small, .friend-row .st { color: var(--muted); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .friend-row .st.on { color: var(--green); }
 .friend-row .st.wait { color: var(--yellow); }
+.friend-row.pick { cursor: pointer; border: 1px solid transparent; transition: background .15s, border-color .15s; }
+.friend-row.pick:hover { background: rgba(255,255,255,.07); }
+.friend-row.pick.sel { background: rgba(91,141,239,.14); border-color: rgba(91,141,239,.5); }
+.friend-row.pick input { width: 20px; height: 20px; accent-color: var(--primary); flex: none; cursor: pointer; }
+#pick-msg:empty { display: none; }
 .friend-row .x { color: var(--muted); padding: 4px 8px; border-radius: 8px; font-size: 13px; white-space: nowrap; }
 .friend-row .x:hover, .friend-row .x.sure { color: var(--red); background: rgba(232,93,74,.12); }
 .dlg textarea.input { resize: vertical; font-family: ui-monospace, Consolas, monospace; font-size: 12px; margin-top: 8px; }

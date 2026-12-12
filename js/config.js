@@ -9,6 +9,13 @@
 
 // never change appId: existing invite links depend on it
 export const APP_ID = 'tasklab-study-apartment-v1';
+
+// Most people in one apartment. Everyone is linked to everyone (no server in the
+// middle), so each extra person adds voice/video links for all the others.
+export const MAX_PEOPLE = (() => {
+  const q = new URLSearchParams(location.search), n = Number(q.get('max'));
+  return q.has('test') && n >= 2 ? n : 8; // ?test&max=3 tries the limit with fewer browsers
+})();
 export const APP_NAME = '7EdTech Lab';
 
 // Firebase project used only for the 7EdTech Admin dashboard (visits, rooms,

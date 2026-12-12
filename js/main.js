@@ -1,7 +1,7 @@
 // ============================================================
 //  main.js: entry point. Lobby, joining an apartment, and wiring the modules together
 // ============================================================
-import { ROOMS, FURNITURE, SPAWN, SHIRT_COLORS, HOTSPOT_LABELS, ROOM_STATUS, PRESENTER_SPOT, SCREEN_CENTER } from './config.js';
+import { ROOMS, FURNITURE, SPAWN, SHIRT_COLORS, HOTSPOT_LABELS, ROOM_STATUS, PRESENTER_SPOT, SCREEN_CENTER, MAX_PEOPLE } from './config.js';
 import { moveWithCollision, roomAt, nearestInteractive, freeSeatOf, seatById, findPath } from './map.js';
 import { createScene, faceAngle } from './scene3d.js';
 import { connect, makeInviteLink, parseInvite, randomId } from './net.js';
@@ -88,10 +88,14 @@ function setupLobby() {
     return true;
   };
 
-  $('#create-btn').onclick = () => {
+  $('#create-btn').onclick = async () => {
     if (!ready()) return;
     const name = $('#apt-name').value.trim() || `شقة ${profile.name}`;
+    // pick friends to call in (optional). null = they pressed "back"
+    const invited = await friends.pick();
+    if (!invited) return;
     enterRoom({ roomId: randomId(12), password: randomId(16), name, isNew: true });
+    if (invited.length) friends.summonMany(invited);
   };
   $('#join-btn').onclick = () => {
     const r = parseInvite($('#invite-input').value);
@@ -113,6 +117,7 @@ function setupLobby() {
   friends = createFriends({
     getProfile: () => profile,
     avatarOf,
+    isFull: () => roomPeople >= MAX_PEOPLE,
     onJoin: inv => {
       const hash = new URL(makeInviteLink(inv)).hash;
       if (currentRoom) { location.hash = hash; return; } // the hashchange listener switches apartments
@@ -124,6 +129,14 @@ function setupLobby() {
   analytics = createAnalytics({ getProfile: () => profile, friendId: friends.myId });
 
   $('#side-new').onclick = () => { $('#apt-name').focus(); $('#apt-name').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+
+  // sent back from an apartment that was full
+  const full = sessionStorage.getItem('roomFull');
+  if (full !== null) {
+    sessionStorage.removeItem('roomFull');
+    $('#full-text').textContent = `«${full || 'الشقة'}» فيها ${MAX_PEOPLE} أشخاص، ودي أقصى حاجة عشان الصوت والصورة ميهنجوش.`;
+    $('#full-dlg').showModal();
+  }
 
   // coming from the in-app apartment switcher (or a pasted link): go straight in, skip the lobby
   const auto = sessionStorage.getItem('autojoin');
@@ -138,6 +151,7 @@ function setupLobby() {
 // and the browser does not reload the page for that. Without this listener the
 // app would stay in the old apartment.
 let currentRoom = null;
+let roomPeople = 0; // how many are in the apartment, me included
 addEventListener('hashchange', () => {
   const inv = parseInvite(location.hash);
   if (!inv || inv.roomId === currentRoom?.roomId) return;
@@ -192,7 +206,6 @@ async function enterRoom({ roomId, password, name, isNew }) {
   $('#apt-title').textContent = name || 'الشقة';
   location.hash = new URL(makeInviteLink({ roomId, password, name })).hash;
   friends?.setPlace({ roomId, password, name });
-  analytics?.enterRoom({ roomId, name, isNew });
 
   const net = await connect({ roomId, password, testMode: TEST_MODE });
   currentRoom.leave = () => { screen?.leave(); media?.stopAll(); net.room.leave(); };
@@ -259,20 +272,134 @@ async function enterRoom({ roomId, password, name, isNew }) {
   };
   const takenByOthers = () => { const s = occupied(); if (mine.seat) s.delete(mine.seat); return s; };
 
+  // "X came in" is said once they are really let in (see the size limit below),
+  // so nobody hears about someone who got turned away because it was full
+  let admitted = false, admittedAt = 0, bounced = false, doorTimer = 0; // size limit, see below
+  const firstSeen = new Map(), greeted = new Set();
+  function greet(id) {
+    if (greeted.has(id) || !net.room.getUsers()[id]) return;
+    greeted.add(id);
+    if ((firstSeen.get(id) ?? 0) - joinedAt < 4000) return; // they were already here when I came
+    notify(`${nameOf(id)} دخل الشقة 👋`, { icon: '🚪', sound: 'join' });
+  }
   net.room.onUserJoin(({ userId }) => {
     if (userId === me) return;
+    firstSeen.set(userId, Date.now());
     ensure(userId);
     renderPeople();
-    if (Date.now() - joinedAt < 4000) return;
-    setTimeout(() => notify(`${nameOf(userId)} دخل الشقة 👋`, { icon: '🚪', sound: 'join' }), 1200);
+    checkDoor();
+    if (net.door.get(userId)?.in) greet(userId);
+    // an older version of the app sends no door state: greet them anyway
+    setTimeout(() => { if (!net.door.get(userId)) greet(userId); }, 8000);
   });
   net.room.onUserLeave(({ userId }) => {
     if (userId === me) return;
-    const n = nameOf(userId);
+    const n = nameOf(userId), wasIn = greeted.has(userId);
     players.delete(userId); remoteVideos.delete(userId);
+    greeted.delete(userId); firstSeen.delete(userId);
     renderPeople();
-    toast(`${n} خرج من الشقة`, { icon: '👋' }); play('leave');
+    checkDoor(); // tell the others I don't see them anymore
+    if (wasIn) { toast(`${n} خرج من الشقة`, { icon: '👋' }); play('leave'); }
   });
+
+  // ---- size limit: MAX_PEOPLE per apartment
+  // There is no server that could stop a browser from joining, so a newcomer
+  // counts the people already inside and walks out by itself when it's full.
+  //
+  // door = { in, at, see }:
+  //   in   false while a newcomer is still checking, true once let in
+  //   at   when they were let in (decides who came first)
+  //   see  the people they are connected to, with their "at". Two people in the
+  //        same apartment are not always connected to each other directly (some
+  //        home networks block it), so everyone also passes on who they see.
+  // Two newcomers at the same moment: the lower user id wins the last place.
+  const othersHere = () => Object.keys(net.room.getUsers()).filter(id => id !== me);
+  const validAt = t => (Number.isFinite(t) && t >= 0 ? t : 0);
+  // the people I see directly that are inside (not still at the door)
+  function directInside() {
+    const out = [];
+    for (const id of othersHere()) {
+      const d = net.door.get(id);
+      if (!d) out.push([id, 0]);                 // an older app version: count them in
+      else if (d.in) out.push([id, validAt(d.at)]);
+    }
+    return out;
+  }
+  // everyone known to be inside: the people I see, plus the people they see
+  function knownInside() {
+    const all = new Map();
+    const add = (id, at) => { if (typeof id === 'string' && id !== me && !(all.get(id) <= at)) all.set(id, at); };
+    for (const [id, at] of directInside()) add(id, at);
+    for (const id of othersHere()) {
+      const see = net.door.get(id)?.see;
+      if (Array.isArray(see)) for (const e of see.slice(0, 2 * MAX_PEOPLE)) if (Array.isArray(e)) add(e[0], validAt(e[1]));
+    }
+    return all;
+  }
+  function roomIsFull() {
+    const inside = knownInside();
+    if (!admitted) {
+      const waitingAhead = othersHere().filter(id => { const d = net.door.get(id); return d && !d.in && id < me && !inside.has(id); });
+      return inside.size + waitingAhead.length >= MAX_PEOPLE;
+    }
+    // Finding everyone can take a while on a slow connection, so someone may get
+    // let in before they saw that it was full. Then the room is over the limit
+    // and whoever was let in last leaves. People who came earlier never do.
+    let before = 0;
+    for (const [id, at] of inside) if (at < admittedAt || (at === admittedAt && id < me)) before++;
+    return before >= MAX_PEOPLE;
+  }
+  // publish what I see, only when it changed (otherwise two people would keep
+  // answering each other's updates forever)
+  let lastDoor = '';
+  function publishDoor() {
+    const val = { in: admitted, at: admitted ? admittedAt : joinedAt, see: directInside().sort().slice(0, 2 * MAX_PEOPLE) };
+    const s = JSON.stringify(val);
+    if (s !== lastDoor) { lastDoor = s; net.door.set(val); }
+  }
+  function bounce() {
+    if (bounced) return;
+    bounced = true;
+    clearTimeout(doorTimer);
+    sessionStorage.setItem('roomFull', net.meta.get()?.name || name || '');
+    currentRoom.leave();
+    location.hash = '';
+    location.reload();
+  }
+  // Wait a moment after each change so new door states can arrive, and only
+  // leave if it is still full a couple of seconds later (someone may have just left).
+  let fullSince = 0;
+  function checkDoor(wait = 1500, force = false) {
+    if (doorTimer && !force) return; // a check is already coming; don't keep pushing it back
+    clearTimeout(doorTimer);
+    doorTimer = setTimeout(() => {
+      doorTimer = 0;
+      if (bounced) return;
+      publishDoor();
+      if (!roomIsFull()) { fullSince = 0; return; }
+      if (!fullSince) { fullSince = Date.now(); checkDoor(2000, true); return; }
+      if (Date.now() - fullSince >= 1500) bounce(); else checkDoor(2000, true);
+    }, wait);
+  }
+  function admit() {
+    if (admitted || bounced) return;
+    if (roomIsFull()) { checkDoor(0, true); return; }  // let checkDoor confirm it and send them back
+    admitted = true; admittedAt = Date.now();
+    publishDoor();
+    analytics?.enterRoom({ roomId, name: net.meta.get()?.name || name, isNew });
+    checkDoor();
+  }
+  net.door.onChange((val, { userId, self }) => {
+    if (self || bounced) return;
+    if (val?.in) greet(userId);
+    checkDoor();
+  }, { replay: true });
+  window.__tasklabDoor = { knownInside, roomIsFull, get admitted() { return admitted; } }; // for tests
+  if (isNew) admit();                 // a brand new apartment is empty
+  else {
+    publishDoor();
+    setTimeout(admit, 6000);          // time to find the people already inside
+  }
   net.room.onError(err => {
     if (err.code === 'relay-failed') $('#conn-status').textContent = 'مشكلة في الاتصال بالنت...';
   });
@@ -287,7 +414,8 @@ async function enterRoom({ roomId, password, name, isNew }) {
       const p = id === me ? profile : profileOf(id);
       const pl = players.get(id);
       return `<img src="${esc(avatarOf({ ...p, name: p.name || '?' }))}" title="${esc((p.name || '...') + ' · ' + (pl ? statusOf(pl) : ''))}">`;
-    }).join('') + `<span class="count">${ids.length} في الشقة</span>`;
+    }).join('') + `<span class="count">${ids.length}/${MAX_PEOPLE} في الشقة</span>`;
+    roomPeople = ids.length;
     const n = ids.length - 1;
     const cs = $('#conn-status');
     cs.textContent = n ? `متصل · ${n} ${n === 1 ? 'صاحب' : 'صحاب'} معاك` : 'انت لوحدك · ابعت اللينك لصحابك';

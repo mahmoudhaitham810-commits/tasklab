@@ -52,7 +52,6 @@
       </div>
     </div>
 
-    <p class="lobby-foot">مجاني 100% ومن غير حسابات. الكلام والصوت والصورة بيروحوا من جهازك لجهاز صاحبك على طول، وبيتسجل بس اسمك وصورتك وإمتى دخلت عشان إحصائيات الموقع.</p>
   </div>
 </section>
 
@@ -256,6 +255,29 @@
       <p id="backup-msg" class="hint"></p>
     </details>
     <div class="row end"><button class="btn">تمام</button></div>
+  </form>
+</dialog>
+
+<dialog id="pick-dlg" class="dlg friends-dlg">
+  <form method="dialog">
+    <h2>📣 تحب تعزم مين؟</h2>
+    <p class="hint">اختار صحابك اللي عايزهم معاك، وأول ما تدخل الشقة هيوصلهم استدعاء. لو مش عايز حد دلوقتي ادخل على طول.</p>
+    <input id="pick-search" class="input" type="search" placeholder="🔎 دوّر على صاحبك بالاسم أو الـ ID" autocomplete="off" spellcheck="false">
+    <p id="pick-msg" class="hint"></p>
+    <div id="pick-list" class="friends-lists"></div>
+    <div class="row gap end">
+      <button type="button" id="pick-cancel" class="btn ghost">رجوع</button>
+      <button type="button" id="pick-go" class="btn primary">🏠 ادخل الشقة</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="full-dlg" class="dlg">
+  <form method="dialog">
+    <h2>🚪 الشقة مليانة</h2>
+    <p id="full-text"></p>
+    <p class="hint">جرّب تاني بعد شوية لما حد يخرج، أو اعمل شقة جديدة.</p>
+    <div class="row end"><button class="btn primary">تمام</button></div>
   </form>
 </dialog>
 
