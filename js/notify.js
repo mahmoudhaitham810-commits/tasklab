@@ -2,6 +2,8 @@
 //  notify.js: in-page toasts, sounds and browser notifications
 // ============================================================
 import { settings } from './store.js';
+import { iconForEmoji } from './icons.js';
+import { esc } from './ui.js';
 
 let audioCtx = null;
 function ctx() {
@@ -39,7 +41,7 @@ export function toast(text, { icon = '🔔', kind = '' } = {}) {
   const box = document.getElementById('toasts');
   const el = document.createElement('div');
   el.className = 'toast ' + kind;
-  el.innerHTML = `<span class="ti">${icon}</span><span></span>`;
+  el.innerHTML = `<span class="ti">${iconForEmoji(icon) || esc(icon)}</span><span></span>`;
   el.lastChild.textContent = text;
   box.appendChild(el);
   setTimeout(() => el.classList.add('out'), 4200);

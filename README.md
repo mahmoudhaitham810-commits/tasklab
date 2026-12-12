@@ -88,6 +88,7 @@ js/config.js      floor plan: rooms, walls, doors, furniture, seats
 js/map.js         collisions, pathfinding, rooms and seats lookup
 js/scene3d.js     Three.js scene: furniture, characters, camera, live screens
 js/net.js         Trystero room, shared state, invite links
+js/icons.js       UI icon set (Lucide outlines) and the SVG sprite
 js/friends.js     friend IDs, requests, online status, summon
 js/media.js       microphone and camera
 js/screenshare.js screen sharing on the study room wall
@@ -136,6 +137,7 @@ Any static host works. On GitHub Pages: Settings → Pages → Deploy from a bra
 
 - [Three.js](https://threejs.org) (MIT) for rendering.
 - [Trystero](https://github.com/dmotz/trystero) (MIT) for peer-to-peer networking.
+- [Lucide](https://lucide.dev) (ISC) for the UI icons, inlined as an SVG sprite in `js/icons.js`.
 - The character model is the "Xbot" from the Three.js examples, originally from Adobe Mixamo. Check Mixamo's terms before any commercial use.
 
 Built by Mahmoud Haitham as part of [7EdTech](https://miss-marwa.pages.dev/).
