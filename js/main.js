@@ -19,13 +19,17 @@ import { createAnalytics } from './analytics.js';
 import { createScreenShare } from './screenshare.js';
 import { setupInstall } from './install.js';
 import { $, $$, esc } from './ui.js';
+import { icon, mountSprite } from './icons.js';
+
+mountSprite();
 
 const TEST_MODE = new URLSearchParams(location.search).has('test');
 settings.quality ??= 'high';
 
 // a sensible spot in each room for the "Go to" menu
 const ROOM_SPOTS = { study: [450, 600], living: [1300, 600], kitchen: [2050, 640], hall: [1200, 810], break: [400, 1100], bed: [1150, 1050], bath: [1700, 1050], bed2: [2150, 1050] };
-const PANEL_TITLES = { tasks: '✅ التاسكات', timer: '⏱ تايمر المذاكرة', music: '📺 الشاشة والمزيكا', games: '🎮 الألعاب', chat: '💬 الشات' };
+const PANEL_TITLES = { tasks: ['list-checks', 'التاسكات'], timer: ['timer', 'تايمر المذاكرة'], music: ['tv', 'الشاشة والمزيكا'], games: ['gamepad-2', 'الألعاب'], chat: ['message-circle', 'الشات'] };
+const ROOM_ICONS = { study: 'book-open', living: 'sofa', kitchen: 'utensils', hall: 'footprints', break: 'gamepad-2', bed: 'bed', bed2: 'bed', bath: 'bath' };
 const HOTSPOT_PANEL = { tasks: 'tasks', timer: 'timer', screen: 'music', games: 'games' };
 const SIT_TEXT = { desk: 'قاعد على المكتب 📚', pcdesk: 'قاعد على الكومبيوتر 💻', sofa: 'قاعد على الكنبة 🛋️', armchair: 'قاعد على الفوتيه 🛋️',
   bed: 'نايم 😴 خد راحتك', gametable: 'قاعد على ترابيزة الألعاب 🎮', beanbag: 'مريّح على البين باج ☕', toilet: 'في الحمام 🚽',
@@ -56,6 +60,7 @@ const studyAct = seat => {
 const avatarOf = p => safeAvatar(p.avatar) || defaultAvatar(String(p.name || '?'), p.color);
 
 let friends = null, analytics = null;
+let showLobbyTab = () => {};
 
 function setupLobby() {
   const nameIn = $('#name-input');
@@ -74,15 +79,31 @@ function setupLobby() {
     profile.avatar = await fileToAvatar(f); refresh();
   };
 
+  // "new apartment" / "friend's apartment" tabs on the start card
+  const showTab = showLobbyTab = name => {
+    $$('.start-tabs [data-tab]').forEach(b => { b.classList.toggle('on', b.dataset.tab === name); b.setAttribute('aria-selected', b.dataset.tab === name); });
+    $$('.start-pane').forEach(p => (p.hidden = p.dataset.pane !== name));
+  };
+  $('.start-tabs').onclick = e => { const t = e.target.closest('[data-tab]'); if (t) { showTab(t.dataset.tab); $(`[data-pane=${t.dataset.tab}] .input`).focus(); } };
+  // in-page links scroll without touching location.hash (the hash holds invite links)
+  $('#lobby').addEventListener('click', e => {
+    const a = e.target.closest('a[href^="#"]'); if (!a) return;
+    e.preventDefault();
+    const target = a.getAttribute('href') === '#top' ? $('#lobby') : $(a.getAttribute('href'));
+    if (target === $('#lobby')) $('#lobby').scrollTo({ top: 0, behavior: 'smooth' });
+    else target?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+
   const inv = parseInvite(location.hash);
   if (inv) {
+    showTab('join');
     $('#invite-input').value = location.href;
     $('#join-btn').textContent = `ادخل ${inv.name ? '«' + inv.name + '»' : 'الشقة'}`;
     $('#join-btn').classList.add('primary');
   }
 
   const ready = () => {
-    if (!profile.name) { nameIn.focus(); toast('اكتب اسمك الأول 🙂', { icon: '✍️' }); return false; }
+    if (!profile.name) { nameIn.focus(); toast('اكتب اسمك الأول', { icon: '✍️' }); return false; }
     profileStore.set(profile);
     analytics?.profileChanged();
     if (settings.notify) askNotifyPermission();
@@ -124,7 +145,7 @@ function setupLobby() {
 
   analytics = createAnalytics({ getProfile: () => profile, friendId: friends.myId });
 
-  $('#side-new').onclick = () => { $('#apt-name').focus(); $('#apt-name').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  $('#side-new').onclick = () => { showTab('new'); $('#apt-name').focus(); $('#apt-name').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 
   // coming from the in-app apartment switcher (or a pasted link): go straight in, skip the lobby
   const auto = sessionStorage.getItem('autojoin');
@@ -149,6 +170,7 @@ addEventListener('hashchange', () => {
     return;
   }
   // still in the lobby: point the join box at the new link
+  showLobbyTab('join');
   $('#invite-input').value = location.href;
   $('#join-btn').textContent = `ادخل ${inv.name ? '«' + inv.name + '»' : 'الشقة'}`;
   $('#join-btn').classList.add('primary');
@@ -175,9 +197,9 @@ function renderRecent(el, { activeId, activeText = '', canDeleteActive = true } 
     const name = r.name || 'شقة';
     const active = r.roomId === activeId;
     return `<button type="button" class="recent-item ${active ? 'active' : ''}" data-id="${esc(r.roomId)}">
-      <span class="dot" style="background:${roomColor(r.roomId)}">${esc([...name.trim()][0] || '🏠')}</span>
+      <span class="dot" style="background:${roomColor(r.roomId)}">${esc([...name.trim()][0] || 'ش')}</span>
       <span class="meta"><b dir="auto">${esc(name)}</b><small>${active ? activeText : ago(r.at)}</small></span>
-      ${active && !canDeleteActive ? '' : '<span class="x" data-del="1" title="شيلها من القايمة">✕</span>'}</button>`;
+      ${active && !canDeleteActive ? '' : `<span class="x" data-del="1" title="شيلها من القايمة">${icon('x')}</span>`}</button>`;
   }).join('') : '<div class="empty">لسه معندكش شقق.<br>اعمل شقة جديدة أو ادخل بلينك صاحبك</div>';
 }
 
@@ -360,7 +382,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
         Object.assign(mine, { x: PRESENTER_SPOT.x, y: PRESENTER_SPOT.y, angle: faceAngle(PRESENTER_SPOT.face), pose: null, seat: PRESENTER_SPOT.id, act: null, moving: false });
         sendPos(true);
         scene.behind(faceAngle('e')); // camera in the room, looking at you and the screen (behind you is the wall)
-        showSeatBar(presentText(), '⏹ وقف العرض <kbd>X</kbd>');
+        showSeatBar(presentText(), icon('square') + 'وقف العرض <kbd>X</kbd>');
         if (!media.hasMic) $('#mic-btn').click();       // they will want to talk while presenting
         else if (!media.micOn) toast('المايك مقفول. دوس M عشان صحابك يسمعوك 🎙️', { icon: '🎙️' });
         toast('بتعرض دلوقتي 🖥️ تقدر تروح أي تاب أو برنامج والعرض شغال', { icon: '✅' });
@@ -392,7 +414,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     if (!name || (toggle && name === currentPanel)) { closePanel(); return; }
     currentPanel = name;
     $('#side').hidden = false; document.body.classList.add('side-open');
-    $('#side-title').textContent = PANEL_TITLES[name];
+    $('#side-title').innerHTML = icon(PANEL_TITLES[name][0]) + PANEL_TITLES[name][1];
     $$('.bottom-bar [data-panel]').forEach(b => b.classList.toggle('active', b.dataset.panel === name));
     $$('.panel').forEach(p => (p.hidden = p.id !== 'panel-' + name));
     if (name === 'chat') { chat.opened(); setTimeout(() => $('#panel-chat input').focus(), 50); }
@@ -410,9 +432,9 @@ async function enterRoom({ roomId, password, name, isNew }) {
   const togglePop = id => { const el = $(id), was = el.hidden; $$('.pop').forEach(p => (p.hidden = true)); el.hidden = !was; };
   $('#emoji-btn').onclick = () => togglePop('#emoji-pop');
   $('#emoji-pop').onclick = e => { const em = e.target.dataset.emoji; if (em) { chat.sendEmoji(em); $('#emoji-pop').hidden = true; } };
-  $('#goto-menu').innerHTML = ROOMS.map(r => `<button data-room="${r.id}">${r.emoji} ${r.name}</button>`).join('');
+  $('#goto-menu').innerHTML = ROOMS.map(r => `<button data-room="${r.id}">${icon(ROOM_ICONS[r.id] || 'house')}${r.name}</button>`).join('');
   $('#goto-btn').onclick = () => togglePop('#goto-menu');
-  $('#goto-menu').onclick = e => { const r = e.target.dataset.room; if (r) { goTo(r); $('#goto-menu').hidden = true; } };
+  $('#goto-menu').onclick = e => { const r = e.target.closest('[data-room]')?.dataset.room; if (r) { goTo(r); $('#goto-menu').hidden = true; } };
 
   // ---- invite + fullscreen
   $('#invite-btn').onclick = () => {
@@ -445,7 +467,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   // ---- apartment switcher in the top bar
   const aptMenu = $('#apt-menu');
   const drawAptMenu = () => {
-    aptMenu.innerHTML = '<h4>شققك</h4><div class="recent"></div><button type="button" class="btn wide" data-lobby="1">＋ شقة جديدة / الصفحة الرئيسية</button>';
+    aptMenu.innerHTML = '<h4>شققك</h4><div class="recent"></div><button type="button" class="btn wide" data-lobby="1">' + icon('plus') + 'شقة جديدة / الصفحة الرئيسية</button>';
     renderRecent($('.recent', aptMenu), { activeId: roomId, activeText: 'إنت هنا دلوقتي', canDeleteActive: false });
   };
   $('#apt-switch').onclick = e => { e.stopPropagation(); aptMenu.hidden = !aptMenu.hidden; if (!aptMenu.hidden) drawAptMenu(); };
@@ -487,7 +509,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     if (screen.watching && isStudyChair(seat)) mine.angle = screenAngle(seat);
     sendPos(true);
     if (seat.pose === 'sit') scene.behind(mine.angle);
-    showSeatBar(SIT_TEXT[seat.furniture.type] || 'قاعد 🪑', '🧍 قوم <kbd>X</kbd>');
+    showSeatBar(SIT_TEXT[seat.furniture.type] || 'قاعد 🪑', icon('person-standing') + 'قوم <kbd>X</kbd>');
     const panel = HOTSPOT_PANEL[seat.furniture.hotspot];
     if (panel) openPanel(panel);
     if (seat.furniture.type === 'sofa' || seat.furniture.type === 'armchair') music.theater(true);
