@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>7EdTech Admin</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#12141d">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="7EdTech Admin">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+
+<!-- ============ gate: loading / sign in / setup ============ -->
+<section id="gate" class="gate">
+  <div class="gate-card">
+    <img src="../assets/logo.png" alt="" class="gate-logo">
+    <h1>7EdTech Admin</h1>
+    <p class="muted" id="gate-sub">بتحمّل...</p>
+
+    <div id="gate-signin" hidden>
+      <button id="google-btn" class="btn primary wide"><span class="g">G</span> ادخل بحساب جوجل</button>
+      <p class="hint">اللوحة دي ليك انت بس. أي حد تاني هيعمل دخول مش هيشوف أي بيانات.</p>
+    </div>
+
+    <div id="gate-noconfig" hidden>
+      <p>لسه Firebase مش متوصل. حط بيانات المشروع في <code>js/config.js</code> (FIREBASE) وارفع التعديل.</p>
+    </div>
+
+    <div id="gate-setup" hidden class="setup">
+      <p><b>آخر خطوة:</b> لازم تقفل الداتابيز عليك انت بس. ده الـ ID بتاع حسابك:</p>
+      <div class="uid-row"><code id="my-uid" dir="ltr"></code><button class="btn small" data-copy="#my-uid">نسخ</button></div>
+      <ol>
+        <li>افتح Firebase Console ← <b>Realtime Database</b> ← تبويب <b>Rules</b>.</li>
+        <li>امسح اللي مكتوب، والصق الـ Rules دي (فيها الـ ID بتاعك جاهز)، واضغط <b>Publish</b>.</li>
+        <li>ارجع هنا واضغط "جرب تاني".</li>
+      </ol>
+      <div class="rules-box"><button class="btn small copy-rules" data-copy="#rules-text">نسخ الـ Rules</button><pre id="rules-text" dir="ltr"></pre></div>
+      <p class="hint">لو انت مش صاحب المشروع، الحساب ده مش مسموحله يشوف حاجة.</p>
+      <div class="row gap center"><button id="retry-btn" class="btn primary">جرب تاني</button><button class="btn" data-signout>خروج</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ dashboard ============ -->
+<section id="dash" hidden>
+  <header class="top">
+    <div class="brand"><img src="../assets/logo.png" alt=""><div><b>7EdTech Admin</b><small id="live" class="live"><i></i>مباشر</small></div></div>
+    <div class="row gap">
+      <button id="install-btn" class="btn small" hidden>⬇️ سطّب التطبيق</button>
+      <button id="notify-btn" class="btn small" title="إشعار لما حد يدخل">🔔</button>
+      <a class="btn small" href="../" target="_blank" rel="noopener">فتح 7EdTech Lab</a>
+      <button class="btn small ghost" data-signout title="خروج"><img id="me-pic" alt=""><span>خروج</span></button>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="kpis">
+      <div class="kpi" data-goto="users"><span class="k-ico">👥</span><small>إجمالي المستخدمين</small><b id="k-users">0</b><em id="k-users-sub"></em></div>
+      <div class="kpi hot" data-goto="online"><span class="k-ico">🟢</span><small>نشطين دلوقتي</small><b id="k-online">0</b><em id="k-online-sub"></em></div>
+      <div class="kpi" data-goto="rooms"><span class="k-ico">🏠</span><small>إجمالي الشقق</small><b id="k-rooms">0</b><em id="k-rooms-sub"></em></div>
+      <div class="kpi hot" data-goto="rooms"><span class="k-ico">🔥</span><small>شقق نشطة دلوقتي</small><b id="k-active-rooms">0</b><em id="k-active-rooms-sub"></em></div>
+    </section>
+
+    <section class="grid2">
+      <div class="card" id="online-card">
+        <div class="card-head"><h2>🟢 موجودين دلوقتي</h2><span class="pill" id="online-count">0</span></div>
+        <div id="online-list" class="list"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2>📈 آخر 14 يوم</h2>
+          <div class="seg" id="chart-metric">
+            <button data-m="users" class="on">مستخدمين</button><button data-m="visits">زيارات</button><button data-m="newUsers">جداد</button><button data-m="rooms">شقق</button>
+          </div>
+        </div>
+        <div id="chart" class="chart"></div>
+        <div class="today" id="today"></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="card-head tabs-head">
+        <div class="tabs" id="tabs">
+          <button data-tab="activity" class="on">⚡ النشاط</button>
+          <button data-tab="users">👥 المستخدمين <i id="t-users"></i></button>
+          <button data-tab="rooms">🏠 الشقق <i id="t-rooms"></i></button>
+        </div>
+        <input id="search" class="input" placeholder="دوّر بالاسم..." autocomplete="off">
+      </div>
+      <div id="tab-activity" class="list feed"></div>
+      <div id="tab-users" class="table-wrap" hidden></div>
+      <div id="tab-rooms" class="table-wrap" hidden></div>
+    </section>
+  </main>
+</section>
+
+<!-- details drawer for a user or a room -->
+<dialog id="drawer" class="drawer">
+  <button class="x" id="drawer-x" aria-label="قفل">✕</button>
+  <div id="drawer-body"></div>
+</dialog>
+
+<div id="toasts" class="toasts"></div>
+
+<script type="module" src="admin.js"></script>
+</body>
+</html>

@@ -60,6 +60,21 @@ It runs entirely in the browser. There is no backend, no database and no account
 - **Camera.** Third-person, behind and slightly above the head. A ray against the walls and the ceiling pulls it in so it never clips through them.
 - **Friends without a server.** While the app is open, each person listens in a small "inbox" room named after their friend ID. A friend request is dropped into the other person's inbox, but only after the owner announces themselves there. Accepting it moves both people into a private room whose name and password are a random key only the two of them know. Being in that room at the same time *is* the online status, and summons, answers and "knocks" are messages in it. A request or summon sent while the other person is offline is delivered when they next open the app, as long as yours is still open. Friends are stored in `localStorage`, and a backup code moves them to another device.
 
+- **Admin dashboard.** The app itself has no server, so on its own nothing knows how many people use it. `js/analytics.js` writes a few small records to a free Firebase Realtime Database: who opened the app (anonymous sign-in, so no account is needed), who is online right now and where (Firebase removes the record itself when the tab closes), every apartment and who made it, and daily counters. Room passwords, chat, tasks, voice and video never go there. `admin/` is an installable web app (PWA) that shows it all live. Only the Google account whose uid is written in the database rules can read anything.
+
+## Admin dashboard
+
+`admin/` (open `/admin/` on the site) shows total users, users online now, total apartments, apartments active now, a 14-day chart, a live activity feed, and searchable user and apartment lists with details. It can be installed from the browser menu ("Install app" / "Add to Home screen").
+
+Setup, once:
+
+1. Create a free Firebase project (Spark plan). In **Authentication**, enable the **Anonymous** and **Google** providers, and add your Pages domain under Authorized domains.
+2. Create a **Realtime Database** in locked mode.
+3. Register a web app and paste its `firebaseConfig` values into `FIREBASE` in `js/config.js`. These values are not secrets.
+4. Open `/admin/`, sign in with Google, and paste the rules it shows (`admin/rules.json` with your uid filled in) into the database's Rules tab.
+
+With `databaseURL` left empty, tracking is off and the app works exactly as before. Add `?notrack` to a URL to skip tracking for that visit.
+
 ## Project structure
 
 ```
@@ -79,7 +94,9 @@ js/games.js       tic-tac-toe and reaction game
 js/chat.js        chat and emoji
 js/notify.js      toasts, sounds (generated with WebAudio), notifications
 js/store.js       localStorage
-js/vendor/        Trystero 0.27.0, Three.js r187, GLTFLoader
+js/analytics.js   visit, presence and apartment tracking for the admin dashboard
+admin/            7EdTech Admin dashboard (PWA) and the database rules
+js/vendor/        Trystero 0.27.0, Three.js r187, GLTFLoader, Firebase 13.5 (app, auth, database)
 assets/           character model and logo
 ```
 
@@ -93,7 +110,7 @@ ES modules don't load from `file://`, so serve the folder:
 python -m http.server 8080
 ```
 
-Then open http://localhost:8080. To try two players on one machine, open the second tab with `?test` at the end of the URL so it gets its own identity. Friend IDs live in `localStorage`, so to try the friends feature use two different browsers or a private window.
+Then open http://localhost:8080. To test the admin dashboard without a real Firebase project, run the Firebase emulators (`firebase emulators:start --only auth,database --project demo-7edtech`) and add `?emu=127.0.0.1` to both URLs. To try two players on one machine, open the second tab with `?test` at the end of the URL so it gets its own identity. Friend IDs live in `localStorage`, so to try the friends feature use two different browsers or a private window.
 
 ## Deploying
 
@@ -107,6 +124,7 @@ Any static host works. On GitHub Pages: Settings → Pages → Deploy from a bra
 - Anyone with the invite link can join, so share it only with people you want in.
 - Friend IDs are not secret and there are no accounts, so a request only shows the name the sender chose. Accept people you know.
 - Clearing the browser's site data removes your friend ID and list unless you saved a backup code.
+- The free Firebase plan allows 100 people online at the same time and 1 GB of stored data, far more than a group of friends needs.
 - In-app YouTube search needs a free YouTube Data API key in Settings. Without one, you paste video links.
 
 ## Credits

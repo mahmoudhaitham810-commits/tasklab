@@ -15,6 +15,7 @@ import { createMusic } from './music.js';
 import { createGames } from './games.js';
 import { createChat } from './chat.js';
 import { createFriends } from './friends.js';
+import { createAnalytics } from './analytics.js';
 import { $, $$, esc } from './ui.js';
 
 const TEST_MODE = new URLSearchParams(location.search).has('test');
@@ -52,14 +53,19 @@ const studyAct = seat => {
 };
 const avatarOf = p => safeAvatar(p.avatar) || defaultAvatar(String(p.name || '?'), p.color);
 
-let friends = null;
+let friends = null, analytics = null;
 
 function setupLobby() {
   const nameIn = $('#name-input');
   nameIn.value = profile.name;
   const refresh = () => ($('#avatar-preview').src = avatarOf(profile));
   refresh();
-  nameIn.oninput = () => { profile.name = nameIn.value.trim(); if (!profile.avatar) refresh(); };
+  let nameTimer = 0;
+  nameIn.oninput = () => {
+    profile.name = nameIn.value.trim(); if (!profile.avatar) refresh();
+    // let the admin dashboard see the name while they are still in the lobby
+    clearTimeout(nameTimer); nameTimer = setTimeout(() => profile.name && analytics?.profileChanged(), 2000);
+  };
   colorRow($('#color-row'), c => { profile.color = c; refresh(); }, profile.color);
   $('#avatar-file').onchange = async e => {
     const f = e.target.files[0]; if (!f) return;
@@ -76,6 +82,7 @@ function setupLobby() {
   const ready = () => {
     if (!profile.name) { nameIn.focus(); toast('اكتب اسمك الأول 🙂', { icon: '✍️' }); return false; }
     profileStore.set(profile);
+    analytics?.profileChanged();
     if (settings.notify) askNotifyPermission();
     return true;
   };
@@ -112,6 +119,8 @@ function setupLobby() {
       if (ready()) enterRoom(inv);
     },
   });
+
+  analytics = createAnalytics({ getProfile: () => profile, friendId: friends.myId });
 
   $('#side-new').onclick = () => { $('#apt-name').focus(); $('#apt-name').scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 
@@ -182,6 +191,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   $('#apt-title').textContent = name || 'الشقة';
   location.hash = new URL(makeInviteLink({ roomId, password, name })).hash;
   friends?.setPlace({ roomId, password, name });
+  analytics?.enterRoom({ roomId, name, isNew });
 
   const net = await connect({ roomId, password, testMode: TEST_MODE });
   currentRoom.leave = () => { media?.stopAll(); net.room.leave(); };
@@ -195,6 +205,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     $('#apt-title').textContent = m.name;
     recentRooms.add({ roomId, password, name: m.name });
     friends?.setPlace({ roomId, password, name: m.name });
+    analytics?.roomRenamed(m.name);
   }, { replay: true });
   const ownerId = () => net.meta.get()?.owner?.id;
 
@@ -374,7 +385,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   scene.resize();
 
   setupSettings({
-    onSave: () => { publishProfile(); renderPeople(); scene.setQuality(settings.quality); friends?.profileChanged(); },
+    onSave: () => { publishProfile(); renderPeople(); scene.setQuality(settings.quality); friends?.profileChanged(); analytics?.profileChanged(); },
     onLeave: () => { media.stopAll(); net.room.leave(); location.hash = ''; location.reload(); },
   });
 

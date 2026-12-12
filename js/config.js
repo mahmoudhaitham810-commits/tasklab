@@ -11,6 +11,17 @@
 export const APP_ID = 'tasklab-study-apartment-v1';
 export const APP_NAME = '7EdTech Lab';
 
+// Firebase project used only for the 7EdTech Admin dashboard (visits, rooms,
+// who is online). Leave databaseURL empty to turn tracking off completely.
+// These values are not secrets: access is controlled by admin/rules.json.
+export const FIREBASE = {
+  apiKey: '',
+  authDomain: '',
+  databaseURL: '',
+  projectId: '',
+  appId: '',
+};
+
 export const WORLD = { w: 2400, h: 1600 };
 export const PX_PER_M = 60;
 export const WALL_H = 3.0; // wall and ceiling height in meters
