@@ -124,7 +124,7 @@ export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking, onSc
 
     toggleCam: once(async () => {
       if (camStream) {
-        room.removeStream(camStream);
+        try { room.removeStream(camStream); } catch {}
         camStream.getTracks().forEach(t => t.stop());
         camStream = null;
         onLocalVideo(null);
@@ -132,7 +132,8 @@ export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking, onSc
       }
       needDevices();
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 20 } },
+        // facingMode: on a phone, the front camera (some phones default to the back one)
+        video: { facingMode: 'user', width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 20 } },
       });
       camStream = stream;
       stream.getVideoTracks().forEach(t => t.addEventListener('ended', () => {
