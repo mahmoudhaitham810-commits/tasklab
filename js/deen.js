@@ -199,7 +199,7 @@ export function createDeen({ timer, music, screen }) {
   // ---- the card on your screen
   function html(st, d) {
     const x = `<button class="deen-x" data-d="close" title="اخفي">${icon('x')}</button>`;
-    const snd = `<button class="btn small" data-d="sound">${icon(settings.adhanSound ? 'volume-2' : 'volume-x')}${settings.adhanSound ? 'اكتم الأذان' : 'شغّل صوت الأذان'}</button>`;
+    const snd = `<button class="btn small" data-d="sound">${icon(settings.adhanSound ? 'volume-2' : 'volume-x')}${settings.adhanSound ? 'إيقاف الصوت' : 'تشغيل الصوت'}</button>`;
     if (d) return `${x}<div class="deen-kicker">${icon('heart-handshake')}${esc(d.big)}</div>
       <p class="deen-text">${esc(d.text)}</p><p class="deen-sub">${esc(d.sub)}</p>`;
     const { p, step } = st;
@@ -209,8 +209,8 @@ export function createDeen({ timer, music, screen }) {
     if (step === 'adhan') return `${x}<div class="deen-kicker">${icon('megaphone')}حان الآن موعد أذان ${esc(p.name)}</div>
       <p class="deen-text">اللهُ أكبر، اللهُ أكبر</p>
       <p class="deen-sub">رَدِّد مع المؤذن، وبعد الأذان صلِّ على النبي ﷺ</p>
-      ${adhanFailed ? '<p class="deen-sub">صوت الأذان مش راضي يفتح (اتأكد من النت).</p>' : ''}
-      <div class="row gap center">${adhanBlocked && settings.adhanSound ? `<button class="btn small primary" data-d="play">${icon('play')}شغّل الأذان</button>` : ''}${snd}</div>`;
+      ${adhanFailed ? '<p class="deen-sub">مقدرناش نشغّل صوت الأذان، اتأكد من النت.</p>' : ''}
+      <div class="row gap center">${adhanBlocked && settings.adhanSound ? `<button class="btn small primary" data-d="play">${icon('play')}تشغيل الصوت</button>` : ''}${snd}</div>`;
     if (step === 'dua') return `${x}<div class="deen-kicker">${icon('heart-handshake')}دعاء بعد الأذان</div>
       <p class="deen-text">${esc(DUA.text)}</p><p class="deen-sub">${esc(DUA.sub)}</p>`;
     return `${x}<div class="deen-kicker">${icon('moon')}${esc(BREAK_TOP)}</div>
