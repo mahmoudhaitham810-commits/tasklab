@@ -4,22 +4,47 @@
 // ============================================================
 import { settings } from './store.js';
 
-export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking, onScreen }) {
+// A clear reason for each way opening the mic or camera can fail, in Arabic.
+export function deviceError(err, kind) {
+  const what = kind === 'cam' ? 'الكاميرا' : 'المايك';
+  switch (err?.name) {
+    case 'InsecureContext': return `${what} محتاج الموقع يتفتح بـ https (من اللينك الأصلي للموقع)`;
+    case 'NotAllowedError': case 'SecurityError': return `المتصفح مانع ${what}. دوس على القفل جنب اللينك فوق واسمح بـ${what}، وبعدين جرب تاني`;
+    case 'NotFoundError': case 'OverconstrainedError': return `مش لاقي ${what} في الجهاز ده`;
+    case 'NotReadableError': case 'AbortError': return `${what} شغال في برنامج تاني (زي Zoom أو Teams). اقفله وجرب تاني`;
+    default: return `مقدرتش أفتح ${what}. جرب تاني`;
+  }
+}
+function needDevices() {
+  if (!navigator.mediaDevices?.getUserMedia) throw Object.assign(new Error('insecure'), { name: 'InsecureContext' });
+}
+
+export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking, onScreen, onDeviceLost }) {
   const { room } = net;
   let micStream = null, camStream = null, micOn = false;
   const remoteAudio = new Map(); // userId -> <audio>
   const analyzers = new Map();   // used to tell who is speaking
   let actx = null;
-  let busy = null; // a getUserMedia call that is still waiting for permission
-  const once = fn => async () => { if (busy) return busy; busy = fn(); try { return await busy; } finally { busy = null; } };
+  // a click while the same permission prompt is still open waits for it instead of asking twice.
+  // Each button has its own: clicking the mic while the camera prompt is open must not return the camera's answer.
+  const once = fn => { let busy = null; return async () => { if (busy) return busy; busy = fn(); try { return await busy; } finally { busy = null; } }; };
 
   const audioBox = document.createElement('div');
   audioBox.hidden = true; document.body.appendChild(audioBox);
 
+  // Phones (Safari above all) may refuse to start sound until you touch the page.
+  // On every touch or key, start any friend's voice that is still stopped.
+  const unlock = () => {
+    for (const a of remoteAudio.values()) if (a.paused && a.srcObject) a.play().catch(() => {});
+    if (actx?.state === 'suspended') actx.resume().catch(() => {});
+  };
+  addEventListener('pointerdown', unlock, true);
+  addEventListener('keydown', unlock, true);
+
   // anyone who joins later needs our running streams too
   room.onPeerJoin(({ peerId }) => {
-    if (micStream) room.addStream(micStream, { target: peerId, metadata: { kind: 'mic' } });
-    if (camStream) room.addStream(camStream, { target: peerId, metadata: { kind: 'cam' } });
+    if (micStream) Promise.allSettled([].concat(room.addStream(micStream, { target: peerId, metadata: { kind: 'mic' } })));
+    if (camStream) Promise.allSettled([].concat(room.addStream(camStream, { target: peerId, metadata: { kind: 'cam' } })));
   });
 
   room.onPeerStream((stream, { userId, metadata }) => {
@@ -74,12 +99,22 @@ export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking, onSc
 
     toggleMic: once(async () => {
       if (!micStream) {
-        micStream = await navigator.mediaDevices.getUserMedia({
+        needDevices();
+        const stream = await navigator.mediaDevices.getUserMedia({
           audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
         });
-        await room.addStream(micStream, { metadata: { kind: 'mic' } });
-        watchSpeaking(net.self.userId, micStream);
+        micStream = stream;
+        // unplugged, or the permission was taken back: forget it so the next click opens it again
+        stream.getAudioTracks().forEach(t => t.addEventListener('ended', () => {
+          if (micStream !== stream) return;
+          try { room.removeStream(stream); } catch {}
+          micStream = null; micOn = false; analyzers.delete(net.self.userId);
+          onDeviceLost?.('mic');
+        }));
+        try { await room.addStream(stream, { metadata: { kind: 'mic' } }); }
+        catch (err) { stream.getTracks().forEach(t => t.stop()); micStream = null; throw err; }
         micOn = true;
+        watchSpeaking(net.self.userId, stream);
       } else {
         micOn = !micOn;
         micStream.getAudioTracks().forEach(t => (t.enabled = micOn));
@@ -95,13 +130,22 @@ export function createMedia(net, { onRemoteVideo, onLocalVideo, onSpeaking, onSc
         onLocalVideo(null);
         return false;
       }
-      camStream = await navigator.mediaDevices.getUserMedia({
+      needDevices();
+      const stream = await navigator.mediaDevices.getUserMedia({
         video: { width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 20 } },
       });
+      camStream = stream;
+      stream.getVideoTracks().forEach(t => t.addEventListener('ended', () => {
+        if (camStream !== stream) return;
+        try { room.removeStream(stream); } catch {}
+        camStream = null; onLocalVideo(null);
+        onDeviceLost?.('cam');
+      }));
       const v = document.createElement('video');
       v.muted = true; v.playsInline = true; v.srcObject = camStream; v.play().catch(() => {});
       onLocalVideo(v);
-      await room.addStream(camStream, { metadata: { kind: 'cam' } });
+      try { await room.addStream(stream, { metadata: { kind: 'cam' } }); }
+      catch (err) { stream.getTracks().forEach(t => t.stop()); camStream = null; onLocalVideo(null); throw err; }
       return true;
     }),
 

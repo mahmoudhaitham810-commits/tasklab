@@ -162,9 +162,10 @@ export function createMusic(net, { myName }) {
     }
     if (current !== s.id) { player.loadVideoById(s.id, posOf(s)); current = s.id; }
     else if (Math.abs(player.getCurrentTime() - posOf(s)) > 2.5) player.seekTo(posOf(s), true);
-    s.playing ? player.playVideo() : player.pauseVideo();
+    s.playing && !held ? player.playVideo() : player.pauseVideo();
   }
   let queue = Promise.resolve();
+  let held = false; // paused for the adhan (deen.js)
   net.music.onChange(s => {
     if (s?.id && !/^[\w-]{11}$/.test(s.id)) return; // not a YouTube id, ignore it
     queue = queue.then(() => apply(s)).catch(err => {
@@ -177,8 +178,14 @@ export function createMusic(net, { myName }) {
     live: () => ({ musicOn: !!net.music.get()?.playing, musicTitle: net.music.get()?.title || '' }),
     // sitting on the sofa enlarges the video, standing up shrinks it again
     theater(on) { if (!net.music.get()?.id) return; if (on) setMode('theater'); else if (win.dataset.mode === 'theater') setMode('mini'); },
-    // the adhan lowers the music while it plays, then puts it back
-    duck(on) { player?.setVolume?.(on ? Math.min(settings.musicVolume, 8) : settings.musicVolume); },
+    // the adhan stops the video for you (only for you), until the prayer break is over;
+    // then it jumps back to where the others are
+    hold(on) {
+      if (held === !!on) return;
+      held = !!on;
+      if (held) player?.pauseVideo?.();
+      else { const s = net.music.get(); queue = queue.then(() => apply(s)).catch(() => {}); }
+    },
     get hasVideo() { return !!net.music.get()?.id; },
   };
 }

@@ -146,10 +146,11 @@ export function dhikrAt(now = Date.now()) {
 const fmt = ms => new Date(ms).toLocaleTimeString('ar-EG-u-nu-latn', { hour: 'numeric', minute: '2-digit' });
 
 // ---------------------------------------------------------------------------
-export function createDeen({ timer, music }) {
+export function createDeen({ timer, music, screen }) {
   const card = $('#deen-card');
   let shownKey = null, closedKey = null, lastSlot = null, lastStep = null;
   let adhanAudio = null, adhanFailed = false, adhanBlocked = false;
+  let holding = false, released = null; // other sound stopped for the adhan; the prayer whose break you closed
 
   // ---- prayer times list inside the timer panel
   const box = document.createElement('div');
@@ -171,14 +172,13 @@ export function createDeen({ timer, music }) {
       a.preload = 'auto';
       a.volume = 0.7;
       // offline or blocked: say so, and start with a fresh element next time
-      a.addEventListener('error', () => { if (adhanAudio === a) { adhanAudio = null; adhanFailed = true; music?.duck(false); render(true); } });
+      a.addEventListener('error', () => { if (adhanAudio === a) { adhanAudio = null; adhanFailed = true; render(true); } });
       a.src = ADHAN_URL;
     }
     return adhanAudio;
   }
   function stopAdhan() {
     if (adhanAudio && !adhanAudio.paused) adhanAudio.pause();
-    music?.duck(false);
   }
   function startAdhan() {
     if (!settings.adhanSound) return;
@@ -190,7 +190,6 @@ export function createDeen({ timer, music }) {
       const pos = st.into / 1000;
       if (Number.isFinite(a.duration) && pos >= a.duration - 1) return; // it already ended
       try { a.currentTime = pos; } catch {}
-      music?.duck(true);
       // the browser refused to play without a click: offer a button (a pause right after play is not that)
       a.play().catch(err => { if (err?.name === 'NotAllowedError') { adhanBlocked = true; render(true); } });
     };
@@ -216,7 +215,8 @@ export function createDeen({ timer, music }) {
       <p class="deen-text">${esc(DUA.text)}</p><p class="deen-sub">${esc(DUA.sub)}</p>`;
     return `${x}<div class="deen-kicker">${icon('moon')}${esc(BREAK_TOP)}</div>
       <div class="deen-time" dir="ltr">${mmss(st.left)}</div>
-      <p class="deen-text small">${esc(BREAK_BOTTOM)}</p>`;
+      <p class="deen-text small">${esc(BREAK_BOTTOM)}</p>
+      <div class="row gap center"><button class="btn small" data-d="close">${icon('x')}اقفل البريك (لو هتعرض أو تشغّل حاجة)</button></div>`;
   }
 
   function render(force) {
@@ -236,7 +236,12 @@ export function createDeen({ timer, music }) {
 
   card.addEventListener('click', e => {
     const a = e.target.closest('[data-d]')?.dataset.d;
-    if (a === 'close') { closedKey = shownKey; card.hidden = true; }
+    if (a === 'close') {
+      closedKey = shownKey; card.hidden = true;
+      // closing the prayer break gives you the room back: the video and the share come back on
+      const st = prayerStep();
+      if (st?.step === 'break') { released = st.p.key; setHold(false); }
+    }
     if (a === 'sound') {
       settings.adhanSound = !settings.adhanSound;
       const st = prayerStep();
@@ -246,6 +251,15 @@ export function createDeen({ timer, music }) {
     }
     if (a === 'play') { adhanBlocked = false; const st = prayerStep(); if (st?.step === 'adhan') startAdhan(); render(true); }
   });
+
+  // From the adhan until the prayer break ends (or you close it), the YouTube video and a
+  // screen share you are watching go quiet, for you only. Friends' voices stay on.
+  function setHold(on) {
+    if (on === holding) return;
+    holding = on;
+    music?.hold(on);
+    screen?.()?.hold(on);
+  }
 
   // ---- once a second: move between steps, play sounds once per step
   function tick() {
@@ -271,6 +285,7 @@ export function createDeen({ timer, music }) {
       }
     }
     if (st?.step === 'adhan' && adhanAudio && !adhanAudio.paused && st.left < 300) stopAdhan();
+    setHold(!!st && st.step !== 'warn' && released !== st.p.key);
     const d = st ? null : dhikrAt(now);
     if (d && d.slot !== lastSlot) { lastSlot = d.slot; if (d.fresh) play('ting'); }
     if (!d) lastSlot = null;
@@ -283,6 +298,8 @@ export function createDeen({ timer, music }) {
     // what the 3D scene draws: the wall screen and the text above heads
     live() {
       const now = Date.now(), st = prayerStep(now);
+      // you closed the prayer break: the wall screen is yours again (to present or play something)
+      if (st?.step === 'break' && released === st.p.key) return { deen: null, headDhikr: null };
       if (st) {
         const { p, step } = st;
         const deen = step === 'warn' ? { key: st.p.key + step, kicker: `كمان دقيقة أذان ${p.name}`, text: 'الشاشة هتعرض الأذان', sub: fmt(p.at), strip: `أذان ${p.name} بعد دقيقة` }
