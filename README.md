@@ -1,25 +1,26 @@
 # 7EdTech Lab
 
-A virtual study house you can open in the browser and share with friends. Everyone walks around a 3D house as their own character (with their photo as the face), sits at a desk to study together, runs a shared Pomodoro timer, keeps a task list the others can see, and watches YouTube together on the living room TV during breaks.
+A virtual study house you can open in the browser and share with friends. Everyone walks around a 3D house as their own character (a cute animal, or a person with their photo as the face), sits at a desk to study together, runs a shared Pomodoro timer, keeps a task list the others can see, and watches YouTube together on the living room TV during breaks.
 
 It runs entirely in the browser. There is no backend, no database and no accounts: the site is a folder of static files on GitHub Pages, and the browsers in a room talk to each other directly over WebRTC.
 
 **Live:** https://mahmoudhaitham810-commits.github.io/tasklab/
 
-![Three friends studying in the study room with a shared Pomodoro on the whiteboard](docs/screenshots/study.png)
+![Four friends as animals studying together in the study room, with the shared timer on the wall screen](docs/screenshots/study.png)
 
 ## Features
 
-- **A big 3D house** with a study room, living room, kitchen with a dining table, break room, two bedrooms and a bathroom. Walls, ceilings and lights in every room.
-- **Characters** with your photo (or live webcam) as the face. Walk, run and jump. Sit at desks, sofas and the dining table, or lie down on a bed.
-- **Study poses.** At a computer your character types; at a study desk they either write in a notebook or read a book.
+- **Animal characters.** Pick a bear, fox, raccoon, cat, bunny, panda, koala or frog, in your colour, with glasses, a beanie or headphones. Everyone sees the same little face next to your name in every list. You can also be a realistic person with your photo (or live webcam) as the face, or a blocky character.
+- **A cozy study room** with warm desk and floor lamps, fairy lights, a night city outside the window and a rug. Four solo desks, a table for three and a table for two, so friends can sit together. When you sit at a desk the camera pulls back to a wide shot of the whole room, so everyone can see each other studying.
+- **One screen for the room.** The screen on the study room wall shows the 7EdTech logo and the shared timer, or someone's screen share when they present. A strip under it always keeps the timer visible.
+- **A big 3D house** with the study room, living room, kitchen with a dining table, break room, two bedrooms and a bathroom. Walls, ceilings and lights in every room.
+- **Moving around.** Walk, run and jump. Sit at desks, sofas and the dining table, or lie down on a bed.
+- **Study poses.** Each desk seat has its own pose: typing on a laptop, writing in a notebook, or reading a book.
 - **Shared Pomodoro.** Anyone can start it and it starts for everybody. Focus switches to break and back on its own, with an alarm.
 - **Task lists.** Everyone writes their own tasks and sees everyone else's progress. Finishing a task notifies the room.
 - **Voice and video.** Optional mic and camera. By default you only hear people in the same room.
 - **Watch party.** Play a YouTube video and it plays in sync for everyone. Sit on the sofa and it goes big.
-- **Room size limit without a server.** Nothing can stop a browser from joining, so each newcomer checks for itself. Every person publishes a small `door` state: whether they are in yet, when they were let in, and who they are connected to (two people in a room are not always connected directly, so this passes the count along). A newcomer waits a few seconds to find everyone, then goes back to the lobby if 8 are already inside. If two people were let in at the same time and the room went over, whoever was let in last leaves. Add `?test&max=3` to try it with fewer tabs.
-
-- **Screen sharing.** A big screen on the study room wall. Press *Share screen* and your screen shows up on it, like in a Zoom meeting. You stand next to the screen and can switch to any other tab or app while it keeps sharing. Everyone else gets a live preview card; pressing *Watch* swivels their study chair to face the wall and opens the video, which can go full screen. Your mic works as usual, and the presenter and the people watching always hear each other, even from another room.
+- **Screen sharing.** Press *Share screen* and your screen shows up on the study room screen, like in a Zoom meeting. You stand next to the screen and can switch to any other tab or app while it keeps sharing. Everyone else gets a live preview card; pressing *Watch* swivels their study chair to face the wall and opens the video, which can go full screen. Your mic works as usual, and the presenter and the people watching always hear each other, even from another room.
 - **Game-style interface.** The title screen shows your character and your apartments like save slots. Panels are solid with outlined edges and chunky buttons, with one outline icon set throughout. The interface is in Arabic.
 - **Break room games:** tic-tac-toe and a reaction-speed game.
 - **Chat**, emoji reactions and join notifications.
@@ -31,10 +32,10 @@ It runs entirely in the browser. There is no backend, no database and no account
 
 | | |
 |---|---|
-| ![Title screen with your character and saved apartments](docs/screenshots/lobby.png) | ![Everyone's task lists and progress](docs/screenshots/tasks.png) |
-| ![Someone presenting on the study room wall screen](docs/screenshots/screen-share.png) | ![Watching a shared screen next to the 3D room](docs/screenshots/watching.png) |
+| ![Title screen: pick your animal and accessory, and your saved apartments](docs/screenshots/lobby.png) | ![Everyone's task lists and progress](docs/screenshots/tasks.png) |
+| ![Someone presenting on the study room screen, with the Watch card](docs/screenshots/screen-share.png) | ![Friends list with online status](docs/screenshots/friends.png) |
 | ![Walking through the house](docs/screenshots/house.png) | ![Kitchen and dining table](docs/screenshots/kitchen.png) |
-| ![Whole house from above](docs/screenshots/overview.png) | ![Friends list with online status](docs/screenshots/friends.png) |
+| ![Whole house from above](docs/screenshots/overview.png) | |
 
 On a phone: the title screen, sitting at a desk with the joystick, and the Add to Home Screen steps on iPhone.
 
@@ -68,10 +69,10 @@ On a phone: the title screen, sitting at a desk with the joystick, and the Add t
 - **State.** Each user owns a few slots that only they can write (profile, position, tasks). The room shares a few slots anyone can write (apartment name, timer, current video, games). Chat messages are fire-and-forget.
 - **Timer.** Instead of broadcasting the remaining time every second, the timer stores when it ends (`endsAt`) and each browser counts down locally. When it hits zero, every client writes the same next phase, so it does not matter who does it first.
 - **2D logic, 3D rendering.** Collisions, pathfinding (BFS on a 20 px grid) and seats work on a flat 2D floor plan in `map.js`. `scene3d.js` only draws it with Three.js, mapping (x, y) to (x, z) at 60 px per meter.
-- **Characters.** The realistic character is the rigged "Xbot" model from the Three.js examples. Idle, walk and run are blended with an `AnimationMixer`; sitting, lying, typing, writing and reading are done by rotating bones in code.
+- **Characters.** The animals are built in code from simple shapes (`js/animal3d.js`), so they cost no downloads; their small portraits in the lists are rendered from the same 3D model. The realistic character is the rigged "Xbot" model from the Three.js examples. Idle, walk and run are blended with an `AnimationMixer`; sitting, lying, typing, writing and reading are done by rotating bones in code.
 - **Camera.** Third-person, behind and slightly above the head. A ray against the walls and the ceiling pulls it in so it never clips through them.
 - **Friends without a server.** While the app is open, each person listens in a small "inbox" room named after their friend ID. A friend request is dropped into the other person's inbox, but only after the owner announces themselves there. Accepting it moves both people into a private room whose name and password are a random key only the two of them know. Being in that room at the same time *is* the online status, and summons, answers and "knocks" are messages in it. A request or summon sent while the other person is offline is delivered when they next open the app, as long as yours is still open. Friends are stored in `localStorage`, and a backup code moves them to another device.
-
+- **Room size limit without a server.** Nothing can stop a browser from joining, so each newcomer checks for itself. Every person publishes a small `door` state: whether they are in yet, when they were let in, and who they are connected to (two people in a room are not always connected directly, so this passes the count along). A newcomer waits a few seconds to find everyone, then goes back to the lobby if 8 are already inside. If two people were let in at the same time and the room went over, whoever was let in last leaves. Add `?test&max=3` to try it with fewer tabs.
 - **Screen sharing.** `getDisplayMedia` captures the screen and the stream is sent over the same WebRTC links as the mic. Who is presenting lives in a shared `share` slot. The full video only goes to people who press *Watch* (they send a small "want" message, and "drop" when they close it); everyone else gets a 320x180 JPEG preview every 3 seconds. So a group of friends that isn't watching costs almost nothing. The wall screen in 3D uses the live video as a texture when you are watching, and the preview picture otherwise.
 - **Admin dashboard.** The app itself has no server, so on its own nothing knows how many people use it. `js/analytics.js` writes a few small records to a free Firebase Realtime Database: who opened the app (anonymous sign-in, so no account is needed), who is online right now and where (Firebase removes the record itself when the tab closes), every apartment and who made it, and daily counters. Room passwords, chat, tasks, voice and video never go there. `admin/` is an installable web app (PWA) that shows it all live. Only the Google account whose uid is written in the database rules can read anything.
 
@@ -101,6 +102,8 @@ js/main.js        entry point: lobby, joining, input, seats, main loop
 js/config.js      floor plan: rooms, walls, doors, furniture, seats
 js/map.js         collisions, pathfinding, rooms and seats lookup
 js/scene3d.js     Three.js scene: furniture, characters, camera, live screens
+js/animal3d.js    animal characters, built from simple shapes
+js/study3d.js     the study room furniture, lamps and lights
 js/net.js         Trystero room, shared state, invite links
 js/icons.js       UI icon set (Lucide outlines) and the SVG sprite
 js/friends.js     friend IDs, requests, online status, summon
