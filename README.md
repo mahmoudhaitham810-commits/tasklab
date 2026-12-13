@@ -20,6 +20,7 @@ It runs entirely in the browser. There is no backend, no database and no account
 - **Dhikr reminders.** Every 5 minutes, for one minute, a gentle reminder shows on your screen, on the study room screen and above everyone's head, with a soft bell. It alternates: salawat on the Prophet ﷺ, then five minutes later a dhikr (subhanallah, alhamdulillah, Allahu akbar and others), then salawat again. Text only, no recitation.
 - **Prayer times.** The day's five prayer times are calculated on the device for your city (or your GPS location), so they follow the date and the seasons by themselves and need no internet service. A minute before each one a warning says the screen is about to show the adhan (useful if you are presenting). Then the adhan plays (you can mute it). The YouTube video and any screen share you are watching stop for you from the adhan until the prayer break ends, or until you close the break card to present or play something, the dua after the adhan follows, and then a 10 minute prayer break with a countdown. If the shared Pomodoro is running it switches to that break for the room and comes back to focus after it. The times are listed in the timer panel, and everything can be turned off in Settings.
 - **Task lists.** Everyone writes their own tasks and sees everyone else's progress. Finishing a task notifies the room.
+- **Weekly leaderboard.** Every finished task is worth 10 points. A board on the study wall (and the top of the tasks panel) shows the week's top 3, and it resets every Saturday. To stop farming, a task scores only once, only if it was on your list for at least 2 minutes, and at most 12 tasks a day count.
 - **Voice and video.** Optional mic and camera. By default you only hear people in the same room.
 - **Watch party.** Play a YouTube video and it plays in sync for everyone. Sit on the sofa and it goes big.
 - **Screen sharing.** Press *Share screen* and your screen shows up on the study room screen, like in a Zoom meeting. You stand next to the screen and can switch to any other tab or app while it keeps sharing. Everyone else gets a live preview card; pressing *Watch* swivels their study chair to face the wall and opens the video, which can go full screen. Instead of the screen you can show a camera (the laptop's, or a phone's front or back camera), handy for a page of notes or a whiteboard; that is also how phones present, since phone browsers can't share their screen. Your mic works as usual, and the presenter and the people watching always hear each other, even from another room.
@@ -68,7 +69,7 @@ On a phone: the title screen, sitting at a desk with the joystick, and the Add t
 
 - **Signaling.** [Trystero](https://github.com/dmotz/trystero) uses free public Nostr relays so browsers can find each other. Those messages are encrypted with the room password from the invite link, and nothing else goes through the relays.
 - **Peer to peer.** Once connected, positions, profiles, tasks, the timer, chat, voice and video all go directly between browsers.
-- **State.** Each user owns a few slots that only they can write (profile, position, tasks). The room shares a few slots anyone can write (apartment name, timer, current video, games). Chat messages are fire-and-forget.
+- **State.** Each user owns a few slots that only they can write (profile, position, tasks, weekly points). The room shares a few slots anyone can write (apartment name, timer, current video, games). Chat messages are fire-and-forget.
 - **Dhikr and prayer times.** `js/deen.js` works everything out from the clock, so nothing is sent over the network: the dhikr shows during the first minute of every 5 minute slot (even slots salawat, odd slots a dhikr), so everyone sees the same one at the same time. Prayer times come from [adhan-js](https://github.com/batoulapps/adhan-js) with the Egyptian General Authority of Survey method in Egypt (Muslim World League elsewhere), recalculated for the current day. Each prayer is a fixed timeline after its time (warning 1 min before, adhan 90 s, dua 60 s, break 10 min), so a reload or a late join lands on the right step. While it runs, the study room screen shows it instead of the share and goes back after.
 - **Timer.** Instead of broadcasting the remaining time every second, the timer stores when it ends (`endsAt`) and each browser counts down locally. When it hits zero, every client writes the same next phase, so it does not matter who does it first.
 - **2D logic, 3D rendering.** Collisions, pathfinding (BFS on a 20 px grid) and seats work on a flat 2D floor plan in `map.js`. `scene3d.js` only draws it with Three.js, mapping (x, y) to (x, z) at 60 px per meter.
@@ -115,6 +116,8 @@ js/screenshare.js screen sharing on the study room wall
 js/timer.js       shared Pomodoro
 js/deen.js        dhikr reminders, prayer times, adhan and the prayer break
 js/tasks.js       task lists
+js/score.js       points for finished tasks and the weekly leaderboard
+js/leaderboard3d.js  draws the leaderboard on the study wall
 js/music.js       YouTube watch party
 js/games.js       tic-tac-toe and reaction game
 js/chat.js        chat and emoji

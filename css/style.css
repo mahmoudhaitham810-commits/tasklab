@@ -456,6 +456,25 @@ html.turned #stage {
 .task.ro .chk { width: 18px; height: 18px; font-size: 11px; border-radius: 6px; }
 .friend { background: var(--bg2); border-radius: 14px; padding: 12px; margin-bottom: 10px; border: 2px solid var(--edge); }
 
+/* weekly leaderboard card at the top of the tasks panel (score.js) */
+.lb { background: var(--bg2); border: 2px solid var(--edge); border-radius: 14px; padding: 10px 12px; margin-bottom: 14px; box-shadow: 0 4px 0 var(--edge); }
+.lb-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.lb-head .ic { color: var(--yellow); width: 20px; height: 20px; }
+.lb-head b { font-family: var(--title); font-weight: 400; font-size: 18px; color: var(--yellow); }
+.lb-head .muted { margin-inline-start: auto; font-size: 12px; }
+.lb-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border-radius: 10px; background: var(--card); border: 2px solid var(--edge); margin-bottom: 6px; }
+.lb-row.first { border-color: var(--yellow); }
+.lb-row.me .lb-name { color: var(--primary2); }
+.lb-medal { width: 26px; height: 26px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 2px solid var(--edge); font-family: var(--title); font-size: 15px; line-height: 1; padding-top: 2px; }
+.lb-medal.m1 { background: #ffc531; color: #7a5200; }
+.lb-medal.m2 { background: #cfd6ee; color: #3a4266; }
+.lb-medal.m3 { background: #e0905a; color: #5a2a10; }
+.lb-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.lb-pts { font-family: var(--title); font-weight: 400; font-size: 18px; color: var(--yellow); font-variant-numeric: tabular-nums; }
+.lb-mine { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.lb-mine b { color: var(--text); }
+.lb-empty { margin: 2px 0 6px; font-size: 13px; }
+
 /* ---------- timer ---------- */
 .timer-ring { position: relative; width: 220px; height: 220px; margin: 6px auto 16px; }
 .timer-ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }

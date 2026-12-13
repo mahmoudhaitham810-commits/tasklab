@@ -9,6 +9,7 @@ import * as THREE from './vendor/three.js';
 import { GLTFLoader, cloneSkinned } from './vendor/three-addons.js';
 import { WORLD, ROOMS, WALLS, FURNITURE, PX_PER_M, WALL_H } from './config.js';
 import { studyBuilders } from './study3d.js';
+import { drawLeaderboard } from './leaderboard3d.js';
 import { makeAnimalClass } from './animal3d.js';
 
 const S = 1 / PX_PER_M;               // pixels -> meters
@@ -894,7 +895,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   envScene.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
   pmrem.dispose();
 
-  const api = { tv: null, share: null, chairs: new Map() };
+  const api = { tv: null, share: null, board: null, chairs: new Map() };
   const pickables = [];
 
   // ground under the apartment
@@ -928,6 +929,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     BUILD[f.type]?.(g, f.w * S, f.h * S, f, api);
     const keep = new Set([...api.chairs.values()].map(c => c.g));
     if (api.share) keep.add(api.share.mesh).add(api.share.led);
+    if (api.board) keep.add(api.board.mesh);
     mergeStatic(g, keep);
     for (const c of api.chairs.values()) if (!c.merged) { c.merged = true; mergeStatic(c.g); } // a chair turns as one piece
     g.traverse(o => { if (o.isMesh) { o.userData.furniture = f; pickables.push(o); } });
@@ -1109,6 +1111,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   let tvKey = '', lastScreens = 0;
   function updateScreens(now, live) {
     if (api.share) updateShareScreen(api.share, live);
+    if (api.board) updateBoard(api.board, live.board);
     if (now - lastScreens < 70) return; lastScreens = now;
     if (api.tv) {
       const key = live.musicOn ? 'on' : 'off:' + (live.musicTitle || '');
@@ -1131,6 +1134,27 @@ export function createScene(canvas, { quality = 'high' } = {}) {
         api.tv.needsUpdate = true;
       }
     }
+  }
+
+  // the weekly leaderboard on the study wall: redrawn only when the top 3 change
+  // (or a face picture / the fonts finish loading)
+  const faceImgs = new Map();
+  const faceImg = url => {
+    let im = faceImgs.get(url);
+    if (!im) {
+      if (faceImgs.size > 40) faceImgs.clear();
+      im = new Image(); im.onload = () => { if (api.board) api.board.key = null; }; im.src = url; faceImgs.set(url, im);
+    }
+    return im.complete && im.naturalWidth ? im : null;
+  };
+  document.fonts?.ready.then(() => { if (api.board) api.board.key = null; });
+  function updateBoard(b, data) {
+    const key = data?.key ?? '';
+    if (key === b.key) return;
+    b.key = key;
+    const { ctx, canvas } = b.tex.userData;
+    drawLeaderboard(ctx, canvas.width, canvas.height, data, faceImg);
+    b.tex.needsUpdate = true;
   }
 
   // the wall screen: live video while you watch (or present), otherwise a picture

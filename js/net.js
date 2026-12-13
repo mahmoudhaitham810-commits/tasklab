@@ -38,6 +38,7 @@ export async function connect({ roomId, password, testMode }) {
   const tasks   = room.makeUserState('tasks', [], { maxBytes: 16000 });     // their task list
   const react   = room.makeUserState('react', null);                        // reaction game result
   const door    = room.makeUserState('door', null);                         // { in, at }: let in yet? (room size limit)
+  const score   = room.makeUserState('score', null, { maxBytes: 3000 });    // { wk, pts, top }: weekly points (score.js)
 
   // ---- shared state for the whole room
   const meta  = room.makeState('meta', null);   // apartment name and owner
@@ -53,7 +54,7 @@ export async function connect({ roomId, password, testMode }) {
   const shot = room.makeAction('shot');      // small preview picture of a shared screen
 
   const self = await room.getSelf();
-  return { room, self, profile, pos, tasks, react, door, meta, timer, music, xo, reactGame, share, chat, screen, shot };
+  return { room, self, profile, pos, tasks, react, door, score, meta, timer, music, xo, reactGame, share, chat, screen, shot };
 }
 
 // invite link: room id + password + apartment name. Anyone with the link can join.

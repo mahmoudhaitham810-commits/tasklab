@@ -99,7 +99,7 @@ export const FURNITURE = [
   { type: 'wallpaper', x: 16, y: 16, w: 876, h: 696, doors: { s: [[375, 525]], e: [[280, 430]] } },
   { type: 'bookshelf', x: 30, y: 16, w: 220, h: 40, solid: true },
   { type: 'sharescreen', x: 340, y: 16, w: 220, h: 22, solid: true, hotspot: 'share', label: 'شاشة الأوضة' },
-  { type: 'bookshelf', x: 650, y: 16, w: 220, h: 40, solid: true },
+  { type: 'bookshelf', x: 740, y: 16, w: 130, h: 40, solid: true },
   { type: 'stringlights', x: 20, y: 16, w: 300, h: 4 },   // fairy lights on both sides of the screen
   { type: 'stringlights', x: 580, y: 16, w: 300, h: 4 },
   { type: 'window', x: 16, y: 250, w: 4, h: 150 },
@@ -164,6 +164,10 @@ export const FURNITURE = [
   { type: 'rug2', x: 2000, y: 1300, w: 300, h: 100 },
   { type: 'wardrobe', x: 1920, y: 1440, w: 76, h: 124, solid: true, flip: true },
   plant(2340, 1540),
+  // ---- study room again: the weekly leaderboard (score.js) on the north wall, between the
+  // screen and the narrower bookshelf. It is listed last because seat ids are index based,
+  // so adding it anywhere earlier would change the ids of every seat after it.
+  { type: 'leaderboard', x: 592, y: 16, w: 116, h: 10, solid: true, hotspot: 'tasks', label: 'لوحة أبطال الأسبوع' },
 ];
 
 // every seat gets a stable id so we know who sits where

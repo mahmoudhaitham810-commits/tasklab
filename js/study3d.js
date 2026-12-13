@@ -187,6 +187,24 @@ export function studyBuilders(kit) {
       inst.count = n; g.add(inst);
     },
 
+    // the weekly leaderboard: a wood-framed board on the north wall with a small brass
+    // picture light above it. The picture is a canvas (leaderboard3d.js) redrawn on change.
+    leaderboard(g, W, D, f, api) {
+      const wall = -D / 2, BW = W - 0.16, BH = BW * 0.75, y0 = 1.0;
+      box(g, BW + 0.16, BH + 0.16, 0.05, wood, 0, y0 - 0.08, wall + 0.025);            // frame
+      box(g, BW + 0.04, BH + 0.04, 0.02, mat('#0a0c1e'), 0, y0 - 0.02, wall + 0.055);  // dark lip around the picture
+      const tex = canvasTex(1024, 768);
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(BW, BH), new THREE.MeshBasicMaterial({ map: tex, color: '#ececec' }));
+      mesh.position.set(0, y0 + BH / 2, wall + 0.067); g.add(mesh);
+      // picture light: a brass arm and a glowing bar
+      const brass = mat('#b8893a', { roughness: 0.35, metalness: 0.7 });
+      box(g, 0.03, 0.03, 0.16, brass, 0, y0 + BH + 0.1, wall + 0.08);
+      box(g, 0.7, 0.05, 0.07, brass, 0, y0 + BH + 0.12, wall + 0.17);
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.012, 0.05), bulb);
+      glow.position.set(0, y0 + BH + 0.115, wall + 0.17); glow.raycast = () => {}; g.add(glow);
+      api.board = { tex, mesh, key: null };
+    },
+
     // fairy lights hanging in a gentle curve under the ceiling
     stringlights(g, W) {
       const pts = [], N = 24;
