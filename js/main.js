@@ -8,7 +8,7 @@ import { connect, makeInviteLink, parseInvite, randomId } from './net.js';
 import { fileToAvatar, defaultAvatar, imageFrom } from './avatar.js';
 import { settings, profileStore, recentRooms } from './store.js';
 import { notify, toast, play, askNotifyPermission } from './notify.js';
-import { createMedia } from './media.js';
+import { createMedia, deviceError } from './media.js';
 import { createTimer } from './timer.js';
 import { createTasks } from './tasks.js';
 import { createMusic } from './music.js';
@@ -510,15 +510,19 @@ async function enterRoom({ roomId, password, name, isNew }) {
     onLocalVideo: v => { localVideo = v; },
     onSpeaking: (id, on) => speaking.set(id, on),
     onScreen: (id, stream) => screen?.gotStream(id, stream),
+    onDeviceLost: kind => {
+      setCtrl($(kind === 'cam' ? '#cam-btn' : '#mic-btn'), false); publishProfile();
+      toast(kind === 'cam' ? 'الكاميرا اتقفلت. دوس عليها تاني لو عايز تفتحها' : 'المايك اتفصل. دوس عليه تاني لو عايز تفتحه', { icon: '⚠️', kind: 'red' });
+    },
   });
   const setCtrl = (btn, on) => { btn.classList.toggle('on', on); btn.classList.toggle('off', !on); };
   $('#mic-btn').onclick = async () => {
     try { setCtrl($('#mic-btn'), await media.toggleMic()); publishProfile(); }
-    catch { toast('مش قادر أوصل للمايك. اسمح للمتصفح يستخدمه 🎙️', { icon: '⚠️', kind: 'red' }); }
+    catch (err) { console.warn('mic', err); toast(deviceError(err, 'mic'), { icon: '⚠️', kind: 'red' }); }
   };
   $('#cam-btn').onclick = async () => {
     try { setCtrl($('#cam-btn'), await media.toggleCam()); publishProfile(); }
-    catch { toast('مش قادر أوصل للكاميرا. اسمح للمتصفح يستخدمها 📷', { icon: '⚠️', kind: 'red' }); }
+    catch (err) { console.warn('cam', err); toast(deviceError(err, 'cam'), { icon: '⚠️', kind: 'red' }); }
   };
 
   // ---- panels
@@ -538,7 +542,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   tasks = createTasks(net, { roomId, nameOf, onCounts: c => (taskCounts = c) });
   const music = createMusic(net, { myName: () => profile.name });
   const games = createGames(net, { myName: () => profile.name });
-  const deen = createDeen({ timer, music });
+  const deen = createDeen({ timer, music, screen: () => screen });
   const chat = createChat(net, {
     nameOf,
     isOpen: () => currentPanel === 'chat',

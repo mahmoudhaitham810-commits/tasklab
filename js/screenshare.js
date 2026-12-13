@@ -228,6 +228,8 @@ export function createScreenShare(net, { myName, nameOf, onPresent, onWatch, onR
     render();
   }
 
+  let held = false; // silenced for the adhan (deen.js)
+
   // called by media.js when a stream marked "screen" arrives
   function gotStream(userId, stream) {
     if (!watching || userId !== watchingWho) {
@@ -237,7 +239,7 @@ export function createScreenShare(net, { myName, nameOf, onPresent, onWatch, onR
     }
     remote = stream;
     video.srcObject = stream;
-    video.muted = !!win.dataset.muted;
+    video.muted = held || !!win.dataset.muted;
     video.play().catch(() => { video.muted = true; win.dataset.muted = '1'; video.play().catch(() => {}); render(); });
     const gone = () => { if (remote === stream) { remote = null; video.srcObject = null; render(); } };
     stream.getVideoTracks().forEach(t => t.addEventListener('ended', gone));
@@ -328,7 +330,7 @@ export function createScreenShare(net, { myName, nameOf, onPresent, onWatch, onR
     if (a === 'close') unwatch();
     if (a === 'mute') {
       if (win.dataset.muted) delete win.dataset.muted; else win.dataset.muted = '1';
-      video.muted = !!win.dataset.muted;
+      video.muted = held || !!win.dataset.muted;
       if (!video.muted) video.play().catch(() => {});
       render();
     }
@@ -369,5 +371,7 @@ export function createScreenShare(net, { myName, nameOf, onPresent, onWatch, onR
       };
     },
     leave() { if (local) stop({ quiet: true }); else unwatch(); },
+    // the adhan silences a share you are watching, until the prayer break is over
+    hold(on) { held = !!on; video.muted = held || !!win.dataset.muted; },
   };
 }
