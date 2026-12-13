@@ -24,7 +24,35 @@ import { icon, mountSprite } from './icons.js';
 mountSprite();
 
 const TEST_MODE = new URLSearchParams(location.search).has('test');
-settings.quality ??= 'high';
+
+// A phone or tablet: touch is the main (and only) way to point.
+const IS_MOBILE = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
+const IS_STANDALONE = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+
+// Graphics quality: 'auto' (the default) is light on phones and tablets, high on computers.
+// Older versions saved 'high' for everyone without asking, so that is read as 'auto' once;
+// someone who picked 'low' keeps it.
+if (!settings.gfxAuto) { if (settings.quality !== 'low') settings.quality = 'auto'; settings.gfxAuto = 1; }
+const gfxFor = q => (q === 'auto' ? (IS_MOBILE ? 'low' : 'high') : q === 'low' ? 'low' : 'high');
+
+// Phones play sideways, like any game. A web page may only lock the screen's direction while
+// it is fullscreen (Android); the installed app already opens in landscape from its manifest.
+// iPhone can't do either, so there the "turn your phone" screen asks for it.
+// Must run inside a tap: browsers refuse fullscreen without one.
+function goLandscape() {
+  if (!IS_MOBILE || TEST_MODE) return;
+  const lock = () => window.screen.orientation?.lock?.('landscape').catch(() => {});
+  if (IS_STANDALONE() || document.fullscreenElement || !document.documentElement.requestFullscreen) { lock(); return; }
+  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(lock, () => {});
+}
+if (IS_MOBILE) {
+  document.body.classList.add('mobile');
+  if (sessionStorage.getItem('rotateOk')) document.body.classList.add('rotate-ok');
+  // the button only shows where a page can turn the screen itself (not on iPhone)
+  $('#rotate-go').hidden = !document.documentElement.requestFullscreen && !(IS_STANDALONE() && window.screen.orientation?.lock);
+  $('#rotate-go').onclick = goLandscape;
+  $('#rotate-skip').onclick = () => { document.body.classList.add('rotate-ok'); sessionStorage.setItem('rotateOk', '1'); };
+}
 
 // a sensible spot in each room for the "Go to" menu
 const ROOM_SPOTS = { study: [450, 600], living: [1300, 600], kitchen: [2050, 640], hall: [1200, 810], break: [400, 1100], bed: [1150, 1050], bath: [1700, 1050], bed2: [2150, 1050] };
@@ -248,6 +276,7 @@ function renderRecent(el, { activeId, activeText = '', canDeleteActive = true } 
 //  2) Inside an apartment
 // ============================================================
 async function enterRoom({ roomId, password, name, isNew }) {
+  goLandscape();
   // save it to the list first, so it is there even if the connection fails
   recentRooms.add({ roomId, password, name });
   currentRoom = { roomId, leave: () => {} };
@@ -538,11 +567,11 @@ async function enterRoom({ roomId, password, name, isNew }) {
         Object.assign(mine, { x: PRESENTER_SPOT.x, y: PRESENTER_SPOT.y, angle: faceAngle(PRESENTER_SPOT.face), pose: null, seat: PRESENTER_SPOT.id, act: null, moving: false });
         sendPos(true);
         scene.behind(faceAngle('n'));     // if you leave the study view: behind you, looking at the screen
-        scene.setStudyView(true); syncCamButtons(); // the wide shot: you, the screen and everyone watching
+        scene.setStudyView(true, faceAngle(PRESENTER_SPOT.face)); syncCamButtons(); // you and the screen behind you
         showSeatBar(presentText(), icon('square') + 'وقف العرض <kbd>X</kbd>');
         if (!media.hasMic) $('#mic-btn').click();       // they will want to talk while presenting
         else if (!media.micOn) toast('المايك مقفول. دوس M عشان صحابك يسمعوك 🎙️', { icon: '🎙️' });
-        toast('بتعرض دلوقتي 🖥️ تقدر تروح أي تاب أو برنامج والعرض شغال', { icon: '✅' });
+        toast(screen.kind === 'cam' ? 'بتعرض الكاميرا دلوقتي 📷 صحابك شايفينها على شاشة الأوضة' : 'بتعرض دلوقتي 🖥️ تقدر تروح أي تاب أو برنامج والعرض شغال', { icon: '✅' });
       } else if (mine.seat === PRESENTER_SPOT.id) {
         Object.assign(mine, { seat: null, pose: null, act: null });
         studyViewFor(null);
@@ -562,7 +591,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   });
   const presentText = () => {
     const n = screen?.viewerCount || 0;
-    return `🔴 بتعرض شاشتك · ${n ? `${n} بيتفرجوا 👀` : 'مستني حد يتفرج'}`;
+    return `🔴 بتعرض ${screen?.kind === 'cam' ? 'الكاميرا' : 'شاشتك'} · ${n ? `${n} بيتفرجوا 👀` : 'مستني حد يتفرج'}`;
   };
   $('#share-btn').onclick = () => screen.primary();
 
@@ -605,7 +634,11 @@ async function enterRoom({ roomId, password, name, isNew }) {
     setTimeout(() => ($('#copy-invite').textContent = 'نسخ'), 1500);
   };
   if (isNew) setTimeout(() => $('#invite-btn').click(), 600);
-  const toggleFullscreen = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.())?.catch?.(() => {});
+  const toggleFullscreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else if (IS_MOBILE) goLandscape(); // on a phone, fullscreen also turns the game sideways
+    else document.documentElement.requestFullscreen?.().catch(() => {});
+  };
   if (!document.fullscreenEnabled) $('#fs-btn').hidden = true; // iPhone: no fullscreen API at all
   $('#fs-btn').onclick = toggleFullscreen;
 
@@ -613,12 +646,15 @@ async function enterRoom({ roomId, password, name, isNew }) {
   //  3) 3D scene and movement
   // ============================================================
   const canvas = $('#canvas');
-  const scene = createScene(canvas, { quality: settings.quality });
+  const scene = createScene(canvas, { quality: gfxFor(settings.quality) });
   new ResizeObserver(() => scene.resize()).observe(canvas);
   scene.resize();
+  // 'auto' graphics on a computer start high; if the first seconds run slower than
+  // 24 frames a second, switch to light graphics once.
+  const perf = { done: settings.quality !== 'auto' || scene.quality !== 'high', from: performance.now() + 5000, n: 0, ms: 0 };
 
   setupSettings({
-    onSave: () => { publishProfile(); renderPeople(); scene.setQuality(settings.quality); friends?.profileChanged(); analytics?.profileChanged(); },
+    onSave: () => { publishProfile(); renderPeople(); scene.setQuality(gfxFor(settings.quality)); perf.done = true; friends?.profileChanged(); analytics?.profileChanged(); },
     onLeave: () => { screen.leave(); media.stopAll(); net.room.leave(); location.hash = ''; location.reload(); },
   });
 
@@ -737,7 +773,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     if (c === 'overview') { scene.toggleOverview(); syncCamButtons(); }
     if (c === 'study') {
       if (!scene.studyView && roomAt(mine.x, mine.y).id !== 'study') toast('منظر المذاكرة بيشتغل وانت جوه أوضة المذاكرة', { icon: '📚' });
-      else scene.setStudyView(!scene.studyView);
+      else { const st = seatById(mine.seat); scene.setStudyView(!scene.studyView, isStudyChair(st) ? faceAngle(st.face) : mine.angle); }
       syncCamButtons();
     }
   };
@@ -747,7 +783,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     $('[data-cam=study]').classList.toggle('on', scene.studyView);
   }
   // sitting at a study desk switches to the study view; standing up goes back behind you
-  function studyViewFor(seat) { scene.setStudyView(isStudyChair(seat)); syncCamButtons(); }
+  function studyViewFor(seat) { scene.setStudyView(isStudyChair(seat), seat && faceAngle(seat.face)); syncCamButtons(); }
 
   // ---- keyboard
   const keys = new Set();
@@ -840,9 +876,19 @@ async function enterRoom({ roomId, password, name, isNew }) {
   }
 
   let hint = null, lastRoom = null, last = performance.now();
+
   setTimeout(() => ($('.move-hint').style.opacity = 0), 20000);
 
   function frame(t) {
+    // light graphics draw at most 30 frames a second: half the work (and heat) on a 60 Hz phone
+    if (scene.quality === 'low' && t - last < 30) { requestAnimationFrame(frame); return; }
+    if (!perf.done && t > perf.from && t - last < 500) {
+      perf.n++; perf.ms += t - last;
+      if (perf.ms > 6000) {
+        perf.done = true;
+        if (perf.n * 1000 / perf.ms < 24) { scene.setQuality('low'); toast('خففت الجرافيك عشان اللعبة تبقى أنعم. تقدر ترجعها من الإعدادات', { icon: '⚡' }); }
+      }
+    }
     const dt = Math.min(0.1, (t - last) / 1000); last = t;
     // --- Q/R turn the camera
     if (keys.has('q')) scene.rotate(-dt * 2.2);

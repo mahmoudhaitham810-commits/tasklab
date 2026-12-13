@@ -48,6 +48,85 @@ function canvasTex(w, h, draw) {
 function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
 function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
 
+// Every mesh is one draw call, and a phone slows down fast with hundreds of them.
+// Furniture is built from many small boxes that never move, so inside one group the
+// meshes that look alike are baked into a single mesh. Meshes whose materials differ
+// only in colour count as alike: the colour moves into the vertices, and they share
+// one white material. Anything in `keep` (chairs that swivel, the live screen) is
+// left alone, with everything under it.
+const _m4 = new THREE.Matrix4(), _inv = new THREE.Matrix4();
+const sigCache = new WeakMap(), tintMats = new Map();
+// what a material looks like apart from its colour; null = can't be tinted per vertex
+function tintSig(m) {
+  if (m.type !== 'MeshStandardMaterial' && m.type !== 'MeshBasicMaterial') return null;
+  if (!sigCache.has(m)) {
+    sigCache.set(m, [m.type, m.map?.uuid, m.alphaMap?.uuid, m.roughness, m.metalness, m.emissive?.getHex(), m.emissiveIntensity,
+      m.transparent, m.opacity, m.side, m.flatShading, m.blending, m.depthWrite, m.toneMapped, m.alphaTest, m.vertexColors, m.colorWrite].join(','));
+  }
+  return sigCache.get(m);
+}
+function tintMat(m, sig) {
+  if (!tintMats.has(sig)) { const t = m.clone(); t.color.set('#ffffff'); t.vertexColors = true; tintMats.set(sig, t); }
+  return tintMats.get(sig);
+}
+function mergeStatic(group, keep = new Set()) {
+  group.updateMatrixWorld(true);
+  _inv.copy(group.matrixWorld).invert();
+  const buckets = new Map();
+  const walk = o => {
+    if (keep.has(o)) return;
+    if (o.isMesh && !o.isInstancedMesh && !o.isSkinnedMesh && !Array.isArray(o.material) && o.visible && o.geometry.attributes.position) {
+      const noRay = o.raycast !== THREE.Mesh.prototype.raycast;
+      const sig = o.material.vertexColors ? null : tintSig(o.material);
+      const key = `${sig ?? o.material.uuid}|${o.castShadow}|${o.receiveShadow}|${noRay}|${o.renderOrder}`;
+      if (!buckets.has(key)) buckets.set(key, []);
+      buckets.get(key).push(o);
+    }
+    o.children.forEach(walk);
+  };
+  group.children.forEach(walk);
+  const removed = [];
+  for (const list of buckets.values()) {
+    if (list.length < 2) continue;
+    const pos = [], nor = [], uv = [], col = [];
+    const sig = list[0].material.vertexColors ? null : tintSig(list[0].material);
+    for (const o of list) {
+      const c = o.material.color;
+      const g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      if (!g.attributes.normal) g.computeVertexNormals();
+      _m4.multiplyMatrices(_inv, o.matrixWorld);
+      g.applyMatrix4(_m4);
+      const P = g.attributes.position.array, N = g.attributes.normal.array, U = g.attributes.uv?.array;
+      const n = g.attributes.position.count;
+      // a mirrored transform turns triangles inside out: swap two corners to fix the winding
+      const flip = _m4.determinant() < 0;
+      for (let i = 0; i < n; i++) {
+        const j = flip ? i - (i % 3) + [0, 2, 1][i % 3] : i;
+        pos.push(P[j * 3], P[j * 3 + 1], P[j * 3 + 2]);
+        nor.push(N[j * 3], N[j * 3 + 1], N[j * 3 + 2]);
+        uv.push(U ? U[j * 2] : 0, U ? U[j * 2 + 1] : 0);
+        if (sig) col.push(c.r, c.g, c.b);
+      }
+      g.dispose();
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    if (sig) geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.computeBoundingSphere();
+    const first = list[0], m = new THREE.Mesh(geo, sig ? tintMat(first.material, sig) : first.material);
+    m.castShadow = first.castShadow; m.receiveShadow = first.receiveShadow; m.renderOrder = first.renderOrder;
+    if (first.raycast !== THREE.Mesh.prototype.raycast) m.raycast = () => {};
+    group.add(m);
+    for (const o of list) { o.parent.remove(o); removed.push(o.geometry); }
+  }
+  // free the old geometry, unless a mesh that stayed still uses it (e.g. a cloned plant leaf)
+  const used = new Set();
+  group.traverse(o => o.geometry && used.add(o.geometry));
+  for (const g of new Set(removed)) if (!used.has(g)) g.dispose();
+}
+
 // ---------- floors (drawn on a canvas and used as a texture) ----------
 function drawFloor(c, r) {
   const { w, h } = r, R = rng(r.x * 7 + r.y * 13 + 1);
@@ -751,7 +830,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   const camera = new THREE.PerspectiveCamera(60, 1, 0.05, 200);
 
   // lighting: soft sky light + a warm late-afternoon sun that casts shadows
-  const hemi = new THREE.HemisphereLight('#fff3e2', '#4a4560', quality === 'high' ? 1.0 : 1.5);
+  const hemi = new THREE.HemisphereLight('#fff3e2', '#4a4560', 1.0);
   scene.add(hemi);
   const sun = new THREE.DirectionalLight('#ffe9cc', 2.1);
   const cx = WORLD.w * S / 2, cz = WORLD.h * S / 2;
@@ -769,7 +848,8 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     const panel = new THREE.Mesh(new THREE.PlaneGeometry(4, 3), new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
     panel.position.set(x, y, z); panel.lookAt(0, 0, 0); envScene.add(panel);
   }
-  scene.environment = pmrem.fromScene(envScene, 0.04).texture;
+  const envTex = pmrem.fromScene(envScene, 0.04).texture;
+  scene.environment = envTex;
   scene.environmentIntensity = 0.35;
   envScene.traverse(o => { o.geometry?.dispose(); o.material?.dispose(); });
   pmrem.dispose();
@@ -806,6 +886,10 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     const g = new THREE.Group();
     g.position.set((f.x + f.w / 2) * S, 0, (f.y + f.h / 2) * S);
     BUILD[f.type]?.(g, f.w * S, f.h * S, f, api);
+    const keep = new Set([...api.chairs.values()].map(c => c.g));
+    if (api.share) keep.add(api.share.mesh).add(api.share.led);
+    mergeStatic(g, keep);
+    for (const c of api.chairs.values()) if (!c.merged) { c.merged = true; mergeStatic(c.g); } // a chair turns as one piece
     g.traverse(o => { if (o.isMesh) { o.userData.furniture = f; pickables.push(o); } });
     scene.add(g); furnitureGroups.set(f, g);
   }
@@ -824,10 +908,12 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     for (const [x, y] of spots) {
       const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.05, 24), lampMat);
       disc.position.set(x * S, WALL_H - 0.03, y * S); ceilings.add(disc);
-      const l = new THREE.PointLight('#fff1d6', quality === 'high' ? 14 : 0, Math.max(r.w, r.h) * S * 0.9, 1.2);
-      l.userData.on = 14; l.position.set(x * S, WALL_H - 0.4, y * S); scene.add(l); roomLights.push(l);
+      const l = new THREE.PointLight('#fff1d6', 14, Math.max(r.w, r.h) * S * 0.9, 1.2);
+      l.position.set(x * S, WALL_H - 0.4, y * S); scene.add(l); roomLights.push(l);
     }
   }
+
+  mergeStatic(ceilings);
 
   // ---------- the study room: cozy evening light ----------
   // An invisible lid over the room keeps the sun out (it still casts a shadow),
@@ -837,12 +923,36 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   lid.position.set((study.x + study.w / 2) * S, WALL_H + 0.08, (study.y + study.h / 2) * S);
   lid.castShadow = true; lid.raycast = () => {}; scene.add(lid);
   for (const [x, y, h, i, d] of [[450, 330, 2.3, 12, 10], [120, 330, 1.7, 6, 8], [800, 330, 1.7, 6, 8], [854, 648, 1.7, 4, 6], [450, 90, 2.4, 2.5, 6]]) {
-    const l = new THREE.PointLight(y === 90 ? '#b8c8ff' : '#ffb466', quality === 'high' ? i : 0, d, 1.6);
-    l.userData.on = i; l.position.set(x * S, h, y * S); scene.add(l); roomLights.push(l);
+    const l = new THREE.PointLight(y === 90 ? '#b8c8ff' : '#ffb466', i, d, 1.6);
+    l.position.set(x * S, h, y * S); scene.add(l); roomLights.push(l);
   }
   // a soft warm fill so the corners aren't black (stronger in low quality, where the lamps are off)
-  const studyAmbient = new THREE.PointLight('#ffbf80', quality === 'high' ? 2.5 : 6, 10, 1);
+  const studyAmbient = new THREE.PointLight('#ffbf80', 2.5, 10, 1);
   studyAmbient.position.set(7.5, 2.6, 6); scene.add(studyAmbient);
+
+  // ---------- graphics quality ----------
+  // low is for phones and weak laptops. What costs the most there:
+  //  - every light is worked out for every pixel of every object, even a light with
+  //    intensity 0, so the lamps are taken out of the scene (visible = false), not dimmed
+  //  - the sun's shadow map draws the whole house a second time each frame
+  //  - the animals' soft fur (sheen) and the reflections from the environment map
+  //  - pixels: a phone screen has 2 to 3 device pixels per CSS pixel
+  const cheapen = (root, hi) => root.traverse(o => {
+    for (const m of [].concat(o.material || [])) {
+      if (m.isMeshPhysicalMaterial) { m.userData.sheen ??= m.sheen; m.sheen = hi ? m.userData.sheen : 0; }
+      m.needsUpdate = true;
+    }
+  });
+  function applyQuality() {
+    const hi = quality === 'high';
+    renderer.shadowMap.enabled = hi;
+    roomLights.forEach(l => (l.visible = hi));
+    hemi.intensity = hi ? 1.0 : 1.6;
+    studyAmbient.intensity = hi ? 2.5 : 6;
+    scene.environment = hi ? envTex : null;
+    cheapen(scene, hi);
+    resize();
+  }
 
   // marker for where you are walking + outline around the nearby object
   const target = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.26, 32), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.8 }));
@@ -856,10 +966,14 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   const camGoal = { yaw: Math.PI, pitch: 0.28, dist: 3.4 };
   const camRay = new THREE.Ray(), hitP = new THREE.Vector3(), tgt = new THREE.Vector3(), dir = new THREE.Vector3();
   const camBoxes = walls.map(w => w.userData.box.clone().expandByScalar(0.18));
-  const studyLook = new THREE.Vector3((study.x + study.w / 2) * S, 0.7, (study.y + study.h * 0.45) * S), studyPos = new THREE.Vector3();
-  const studyCam = { on: false, k: 0, yaw: 0, dist: 9.5, hidden: false };
-  // the study's south wall, which the study view looks over (hidden while in that view)
-  const studyWalls = walls.filter(w => { const b = w.userData.box; return b.min.z > (study.y + study.h) * S - 0.3 && b.max.z < (study.y + study.h) * S + 0.3 && b.max.x <= (study.x + study.w) * S + 0.2; });
+  // study view: the camera stands in front of you, a bit above, and looks back at you,
+  // so you see your own face and the room behind you. face = the way you face (the
+  // camera goes there), turn = how far you turned it with Q/R or the buttons.
+  const studyCam = { on: false, k: 0, face: 0, turn: 0, dist: 5 };
+  const studyPos = new THREE.Vector3(), studyLook = new THREE.Vector3();
+  const wallT = 16 * S + 0.35;                    // keep the camera inside the walls
+  const studyIn = { x0: study.x * S + wallT, x1: (study.x + study.w) * S - wallT, z0: study.y * S + wallT, z1: (study.y + study.h) * S - wallT };
+  const clampTo = (v, a, b) => Math.max(a, Math.min(b, v));
   function updateCamera(dt, focus) {
     const ov = cam.overview;
     const k = Math.min(1, dt * 10);
@@ -883,21 +997,19 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     // pull in fast when blocked, ease back out slowly
     cam.cur += (allowed - cam.cur) * Math.min(1, dt * (allowed < cam.cur ? 25 : 4));
     camera.position.copy(tgt).addScaledVector(dir, cam.cur);
-    // study view: a fixed wide shot of the study room from above its south wall,
-    // like looking into a doll's house, so everyone at the desks is in the picture.
+    // study view: in front of you and above, looking back at you and the room behind you.
     // It blends in and out smoothly from the normal camera.
     studyCam.k += ((studyCam.on && !ov ? 1 : 0) - studyCam.k) * Math.min(1, dt * 3);
     const e = studyCam.k * studyCam.k * (3 - 2 * studyCam.k);
     if (e > 0.001) {
-      const d = studyCam.dist, a = studyCam.yaw;
-      studyPos.set(studyLook.x + Math.sin(a) * d * 0.82, studyLook.y + d * 0.62, studyLook.z + Math.cos(a) * d * 0.82);
+      const d = studyCam.dist, a = studyCam.face + studyCam.turn, sx = Math.sin(a), sz = Math.cos(a);
+      studyPos.set(clampTo(cam.tx + sx * d * 0.78, studyIn.x0, studyIn.x1), 0.95 + d * 0.5, clampTo(cam.tz + sz * d * 0.78, studyIn.z0, studyIn.z1));
+      studyLook.set(cam.tx - sx * 1.1, 0.75, cam.tz - sz * 1.1);  // a little past you, so the room fills the picture
       camera.position.lerp(studyPos, e);
       tgt.lerp(studyLook, e);
     }
     camera.lookAt(tgt);
-    const inStudy = e > 0.5;
-    ceilings.visible = !ov && !inStudy;
-    if (inStudy !== studyCam.hidden) { studyCam.hidden = inStudy; studyWalls.forEach(w => (w.visible = !inStudy)); }
+    ceilings.visible = !ov && e < 0.5;
   }
 
   // ---------- live screens ----------
@@ -946,7 +1058,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     drawTimerStrip(sh, live);
     if (v) return;
     const logoReady = logoImg.complete && logoImg.naturalWidth > 0;
-    const key = `${live.shareBy}|${live.shareShotN}|${live.shareBy ? '' : `${live.timerTime}${live.timerPhase}${live.timerPaused}${live.timerRound}`}|${logoReady}`;
+    const key = `${live.shareBy}|${live.shareWhat}|${live.shareShotN}|${live.shareBy ? '' : `${live.timerTime}${live.timerPhase}${live.timerPaused}${live.timerRound}`}|${logoReady}`;
     if (key === sh.key) return;
     sh.key = key;
     if (!logoReady) logoImg.addEventListener('load', () => (sh.key = null), { once: true });
@@ -975,7 +1087,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
         c.fillStyle = '#ffffff'; c.font = '800 96px Cairo, sans-serif';
         c.fillText('7EdTech Lab', w / 2, 390, w - 80);
         c.direction = 'rtl'; c.fillStyle = 'rgba(255,255,255,0.6)'; c.font = '600 36px Cairo, sans-serif';
-        c.fillText('شغّل التايمر وهيظهر هنا للكل · أو اعرض شاشتك', w / 2, 470, w - 80);
+        c.fillText('شغّل التايمر وهيظهر هنا للكل · أو اعرض شاشتك أو الكاميرا', w / 2, 470, w - 80);
       }
     } else {
       const img = live.shareShot;
@@ -988,7 +1100,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
       c.fillStyle = '#e85d4a'; rr(c, w - 170, 26, 144, 52, 26); c.fill();
       c.fillStyle = '#fff'; c.font = '800 28px Cairo, sans-serif'; c.direction = 'ltr'; c.fillText('LIVE', w - 98, 62);
       c.direction = 'rtl'; c.font = '700 40px Cairo, sans-serif';
-      c.fillText(`${live.shareBy.slice(0, 24)} بيعرض شاشته · دوس «اتفرج»`, w / 2, h - 44, w - 60);
+      c.fillText(`${live.shareBy.slice(0, 24)} بيعرض ${live.shareWhat || 'شاشته'} · دوس «اتفرج»`, w / 2, h - 44, w - 60);
     }
     sh.tex.needsUpdate = true;
   }
@@ -1047,23 +1159,27 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix();
   }
 
+  if (quality !== 'high') applyQuality();
+
   const chars = new Map();
+  let hlFor = null;
   return {
     resize,
     pick,
     // the direction the camera looks from, for walking with WASD relative to the screen
-    get yaw() { return studyCam.on ? studyCam.yaw : cam.yaw; },
-    rotate(d) { if (studyCam.on) studyCam.yaw = Math.max(-0.7, Math.min(0.7, studyCam.yaw + d * 0.5)); else camGoal.yaw += d; },
+    get yaw() { return studyCam.on ? studyCam.face + studyCam.turn : cam.yaw; },
+    rotate(d) { if (studyCam.on) studyCam.turn = clampTo(studyCam.turn + d * 0.5, -1.2, 1.2); else camGoal.yaw += d; },
     // put the camera behind the character (e.g. after sitting, so you see the desk)
     behind(angle) { let d = angle + Math.PI - camGoal.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camGoal.yaw += d; },
     tilt(d) { camGoal.pitch = Math.max(-0.25, Math.min(1.25, camGoal.pitch + d)); },
-    zoom(f) { if (studyCam.on) studyCam.dist = Math.max(7, Math.min(16, studyCam.dist * f)); else camGoal.dist = Math.max(1.4, Math.min(10, camGoal.dist * f)); },
-    // the wide "everyone at their desks" shot of the study room
-    setStudyView(on) { studyCam.on = !!on; if (on) { studyCam.yaw = 0; cam.overview = false; } return studyCam.on; },
+    zoom(f) { if (studyCam.on) studyCam.dist = clampTo(studyCam.dist * f, 2.8, 9); else camGoal.dist = Math.max(1.4, Math.min(10, camGoal.dist * f)); },
+    // the study view: the camera in front of you (face = the angle you face), looking back at you
+    setStudyView(on, face = 0) { studyCam.on = !!on; if (on) { studyCam.face = face; studyCam.turn = 0; cam.overview = false; } return studyCam.on; },
     get studyView() { return studyCam.on; },
     toggleOverview() { cam.overview = !cam.overview; if (cam.overview) studyCam.on = false; return cam.overview; },
     get overview() { return cam.overview; },
-    setQuality(q) { quality = q; renderer.shadowMap.enabled = q === 'high'; roomLights.forEach(l => (l.intensity = q === 'high' ? l.userData.on : 0)); hemi.intensity = q === 'high' ? 1.0 : 1.5; studyAmbient.intensity = q === 'high' ? 2.5 : 6; scene.traverse(o => { if (o.material) [].concat(o.material).forEach(m => (m.needsUpdate = true)); }); resize(); },
+    setQuality(q) { if (q !== quality) { quality = q; applyQuality(); } },
+    get quality() { return quality; },
     frame({ players, meId, live, dt, now, focus, hint, pathEnd }) {
       overviewOn = cam.overview;
       for (const [id, ch] of chars) if (!players.has(id)) { ch.dispose(scene); chars.delete(id); }
@@ -1076,6 +1192,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
             : kind === 'block' ? new Character(scene)
             : new AnimalCharacter(scene, { species: p.animal, acc: p.acc });
           ch.kind = kind; chars.set(p.id, ch);
+          if (quality !== 'high') cheapen(ch.root, false);
         }
         if (p.img) ch.setAvatar(p.img);
         ch.setVideo(p.video || null, p.id === meId);
@@ -1083,7 +1200,9 @@ export function createScene(canvas, { quality = 'high' } = {}) {
       }
       if (pathEnd) { target.visible = true; target.position.set(pathEnd.x * S, 0.02, pathEnd.y * S); target.scale.setScalar(1 + Math.sin(now / 150) * 0.15); }
       else target.visible = false;
-      if (hint) { hl.box.setFromObject(furnitureGroups.get(hint)); hl.visible = true; } else hl.visible = false;
+      // the outline box only changes when the nearby object does (furniture doesn't move)
+      if (hint !== hlFor) { hlFor = hint; if (hint) hl.box.setFromObject(furnitureGroups.get(hint)); }
+      hl.visible = !!hint;
       updateChairs(players, dt);
       updateScreens(now, live);
       updateCamera(dt, focus);
