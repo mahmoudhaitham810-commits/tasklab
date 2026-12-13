@@ -46,6 +46,16 @@ function canvasTex(w, h, draw) {
   return t;
 }
 function rr(c, x, y, w, h, r) { c.beginPath(); c.roundRect(x, y, w, h, r); }
+// split text into lines no wider than maxW (by words)
+function wrapText(c, text, maxW) {
+  const lines = []; let line = '';
+  for (const word of String(text).split(/\s+/)) {
+    const t = line ? line + ' ' + word : word;
+    if (line && c.measureText(t).width > maxW) { lines.push(line); line = word; } else line = t;
+  }
+  if (line) lines.push(line);
+  return lines;
+}
 function rng(seed) { return () => ((seed = (seed * 16807) % 2147483647) / 2147483647); }
 
 // Every mesh is one draw call, and a phone slows down fast with hundreds of them.
@@ -468,6 +478,11 @@ class Character {
     this.bubble = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.bubbleTex, depthTest: false, transparent: true }));
     this.bubble.renderOrder = 11; this.bubble.scale.set(2.4, 0.45, 1); this.bubble.position.y = 2.7; this.bubble.visible = false;
     this.root.add(this.bubble);
+    // the dhikr reminder above every head (see deen.js), shown for a minute every 5 minutes
+    this.dhikrTex = canvasTex(640, 96);
+    this.dhikr = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.dhikrTex, depthTest: false, transparent: true }));
+    this.dhikr.renderOrder = 11; this.dhikr.scale.set(2.6, 0.39, 1); this.dhikr.visible = false;
+    this.root.add(this.dhikr);
     this.floaters = [];
     this.angle = 0;
     scene.add(this.root);
@@ -539,6 +554,20 @@ class Character {
     this.bubbleTex.needsUpdate = true;
   }
 
+  drawDhikr(text) {
+    if (text === this.dhikrText) return; this.dhikrText = text;
+    const { ctx: c, canvas } = this.dhikrTex.userData;
+    c.clearRect(0, 0, canvas.width, canvas.height);
+    if (!text) return;
+    c.font = '700 38px Cairo, sans-serif'; c.textAlign = 'center'; c.direction = 'rtl';
+    const w = Math.min(628, c.measureText(text).width + 56);
+    c.fillStyle = '#0a0c1e'; rr(c, 320 - w / 2, 14, w, 70, 35); c.fill();          // hard shadow
+    c.fillStyle = '#1f8a5b'; rr(c, 320 - w / 2, 8, w, 70, 35); c.fill();
+    c.strokeStyle = '#0a0c1e'; c.lineWidth = 4; rr(c, 320 - w / 2, 8, w, 70, 35); c.stroke();
+    c.fillStyle = '#fff'; c.fillText(text, 320, 57, w - 40);
+    this.dhikrTex.needsUpdate = true;
+  }
+
   float(emoji, now) {
     const t = canvasTex(128, 128, (c) => { c.font = '96px sans-serif'; c.textAlign = 'center'; c.fillText(emoji, 64, 100); });
     const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthTest: false, transparent: true }));
@@ -588,6 +617,10 @@ class Character {
     const showBubble = p.bubble && p.bubble.until > now;
     this.bubble.visible = !!showBubble;
     this.drawBubble(showBubble ? p.bubble.text : '');
+    this.dhikr.visible = !!headDhikr;
+    this.drawDhikr(headDhikr || '');
+    // above the name tag and the chat bubble (my own tag is hidden, so mine sits lower)
+    if (headDhikr) this.dhikr.position.y = tagY + (this.tag.visible ? 0.45 : 0) + (showBubble ? 0.5 : 0);
     if (p.emojis) { for (const e of p.emojis) if (!e.shown) { e.shown = true; this.float(e.e, now); } }
     this.floaters = this.floaters.filter(f => {
       const k = (now - f.at) / 2200;
@@ -808,6 +841,7 @@ export function animalPortrait(species, acc = 'none', color = '#5b8def') {
 }
 
 let overviewOn = false;
+let headDhikr = null; // the dhikr shown above every head this frame (from deen.js), or null
 const logoImg = new Image(); logoImg.src = 'assets/logo.png';
 
 // load the model once in the background; everyone shows up as blocks until it is ready
@@ -1042,7 +1076,8 @@ export function createScene(canvas, { quality = 'high' } = {}) {
 
   // the wall screen: live video while you watch (or present), otherwise a picture
   function updateShareScreen(sh, live) {
-    const v = live.shareVideo || null;
+    // a prayer step or a dhikr covers the screen (even a live share) and the share comes back after
+    const v = live.deen ? null : live.shareVideo || null;
     if (v !== sh.video) {
       sh.video = v;
       sh.videoTex?.dispose(); sh.videoTex = null;
@@ -1058,9 +1093,11 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     drawTimerStrip(sh, live);
     if (v) return;
     const logoReady = logoImg.complete && logoImg.naturalWidth > 0;
-    const key = `${live.shareBy}|${live.shareWhat}|${live.shareShotN}|${live.shareBy ? '' : `${live.timerTime}${live.timerPhase}${live.timerPaused}${live.timerRound}`}|${logoReady}`;
+    const key = live.deen ? `deen|${live.deen.key}|${logoReady}`
+      : `${live.shareBy}|${live.shareWhat}|${live.shareShotN}|${live.shareBy ? '' : `${live.timerTime}${live.timerPhase}${live.timerPaused}${live.timerRound}`}|${logoReady}`;
     if (key === sh.key) return;
     sh.key = key;
+    if (live.deen) { drawDeen(sh, live.deen, logoReady); return; }
     if (!logoReady) logoImg.addEventListener('load', () => (sh.key = null), { once: true });
     const { ctx: c, canvas: cv } = sh.tex.userData, w = cv.width, h = cv.height;
     c.fillStyle = '#0d0f14'; c.fillRect(0, 0, w, h);
@@ -1105,15 +1142,48 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     sh.tex.needsUpdate = true;
   }
 
+  // the wall screen during a dhikr reminder or a prayer step
+  function drawDeen(sh, d, logoReady) {
+    const { ctx: c, canvas: cv } = sh.tex.userData, w = cv.width, h = cv.height;
+    c.fillStyle = d.dhikr ? '#10261f' : '#0f1b2e'; c.fillRect(0, 0, w, h);
+    c.strokeStyle = d.dhikr ? '#2fbf71' : '#ffc531'; c.lineWidth = 10; c.strokeRect(24, 24, w - 48, h - 48);
+    if (logoReady) c.drawImage(logoImg, w - 110, 44, 56, 56);
+    c.textAlign = 'center'; c.direction = 'rtl';
+    c.fillStyle = d.dhikr ? '#5fd69a' : '#ffc531'; c.font = '800 50px Cairo, sans-serif';
+    c.fillText(d.kicker, w / 2, 110, w - 200);
+    if (d.time) {
+      c.direction = 'ltr'; c.fillStyle = '#fff'; c.font = '800 210px Cairo, sans-serif';
+      c.fillText(d.time, w / 2, h / 2 + 90, w - 120);
+      c.direction = 'rtl';
+    } else {
+      // wrap the main text into as few lines as fit, shrinking the font for long texts
+      let size = 64, lines;
+      for (;; size -= 4) {
+        c.font = `700 ${size}px Cairo, sans-serif`;
+        lines = wrapText(c, d.text, w - 140);
+        if (lines.length * size * 1.55 <= h - 290 || size <= 30) break;
+      }
+      c.fillStyle = '#fff';
+      const lh = size * 1.55, y0 = h / 2 + 10 - (lines.length - 1) * lh / 2 + size / 3;
+      lines.forEach((l, i) => c.fillText(l, w / 2, y0 + i * lh, w - 120));
+    }
+    if (d.sub) {
+      c.fillStyle = 'rgba(255,255,255,0.72)'; c.font = `600 ${d.time ? 40 : 30}px Cairo, sans-serif`;
+      c.fillText(d.sub, w / 2, h - 62, w - 120);
+    }
+    sh.tex.needsUpdate = true;
+  }
+
   // the strip under the screen: timer and phase, readable even while a share is on
   function drawTimerStrip(sh, live) {
     const running = live.timerPhase === 'focus' || live.timerPhase === 'break';
-    const key = running ? live.timerTime + live.timerPhase + live.timerPaused : 'idle';
+    const key = live.deen ? 'deen' + live.deen.strip : running ? live.timerTime + live.timerPhase + live.timerPaused : 'idle';
     if (key === sh.stripKey) return; sh.stripKey = key;
     const { ctx: c, canvas: cv } = sh.strip.userData, w = cv.width, h = cv.height;
     c.fillStyle = '#121318'; c.fillRect(0, 0, w, h);
     c.textAlign = 'center'; c.direction = 'rtl';
     c.font = '700 30px Cairo, sans-serif';
+    if (live.deen) { c.fillStyle = '#5fd69a'; c.fillText(live.deen.strip, w / 2, 35, w - 20); sh.strip.needsUpdate = true; return; }
     c.fillStyle = !running ? 'rgba(255,255,255,0.45)' : live.timerPhase === 'focus' ? '#ff8a6b' : '#5fd69a';
     c.fillText(running ? `${live.timerPhase === 'focus' ? 'مذاكرة' : 'بريك'}${live.timerPaused ? ' (متوقف)' : ''}  ${live.timerTime}` : '7EdTech Lab', w / 2, 35, w - 20);
     sh.strip.needsUpdate = true;
@@ -1182,6 +1252,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     get quality() { return quality; },
     frame({ players, meId, live, dt, now, focus, hint, pathEnd }) {
       overviewOn = cam.overview;
+      headDhikr = live?.headDhikr || null;
       for (const [id, ch] of chars) if (!players.has(id)) { ch.dispose(scene); chars.delete(id); }
       for (const p of players.values()) {
         let ch = chars.get(p.id);

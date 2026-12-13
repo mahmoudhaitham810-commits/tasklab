@@ -135,6 +135,7 @@
 
     <div id="hotspot-hint" class="glass" hidden></div>
     <div id="seat-bar" class="glass" hidden><span id="seat-text"></span><button id="stand-btn" class="btn primary"><svg class="ic"><use href="#i-person-standing"/></svg>قوم <kbd>X</kbd></button></div>
+    <div id="deen-card" class="deen-card glass" hidden role="status" aria-live="polite"></div>
     <button id="back-to-study" class="btn primary float-cta" hidden><svg class="ic"><use href="#i-book-open"/></svg>البريك خلص! ارجع أوضة المذاكرة</button>
 
     <!-- side panel -->
@@ -238,6 +239,14 @@
     </div>
     <label class="switch"><input type="checkbox" id="set-sound"> <span>أصوات الإشعارات</span></label>
     <label class="switch"><input type="checkbox" id="set-notify"> <span>إشعارات المتصفح (لما حد يدخل وانت على تاب تانية)</span></label>
+    <div class="field deen-set">
+      <span>الأذكار والصلاة</span>
+      <label class="switch"><input type="checkbox" id="set-dhikr"> <span>ذكّرني بالصلاة على النبي والأذكار كل 5 دقايق</span></label>
+      <label class="switch"><input type="checkbox" id="set-prayer"> <span>نبّهني بمواعيد الصلاة (أذان + دعاء + بريك 10 دقايق)</span></label>
+      <label class="switch"><input type="checkbox" id="set-adhan-sound"> <span>شغّل صوت الأذان</span></label>
+      <label class="city-row">مواعيد الصلاة على <select id="set-city" class="input"></select></label>
+      <p id="city-msg" class="hint"></p>
+    </div>
     <div class="field">
       <span>أسمع مين؟</span>
       <div class="seg">

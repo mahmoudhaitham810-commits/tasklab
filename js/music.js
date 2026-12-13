@@ -177,6 +177,8 @@ export function createMusic(net, { myName }) {
     live: () => ({ musicOn: !!net.music.get()?.playing, musicTitle: net.music.get()?.title || '' }),
     // sitting on the sofa enlarges the video, standing up shrinks it again
     theater(on) { if (!net.music.get()?.id) return; if (on) setMode('theater'); else if (win.dataset.mode === 'theater') setMode('mini'); },
+    // the adhan lowers the music while it plays, then puts it back
+    duck(on) { player?.setVolume?.(on ? Math.min(settings.musicVolume, 8) : settings.musicVolume); },
     get hasVideo() { return !!net.music.get()?.id; },
   };
 }

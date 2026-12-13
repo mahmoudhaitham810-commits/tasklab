@@ -28,6 +28,8 @@ export const sounds = {
   leave() { tone(520, 0, 0.15); tone(390, 0.12, 0.25); },
   pop()   { tone(900, 0, 0.08, 'triangle', 0.1); },
   done()  { [523, 659, 784, 1046].forEach((f, i) => tone(f, i * 0.09, 0.25, 'triangle', 0.14)); },
+  // a soft bell for the dhikr reminders and the prayer: two quiet sine notes that fade out
+  ting()  { tone(1318.5, 0, 1.4, 'sine', 0.12); tone(2637, 0, 0.6, 'sine', 0.03); tone(1760, 0.18, 1.6, 'sine', 0.08); },
   // timer alarm: rings three times so nobody misses it
   alarm() { for (let r = 0; r < 3; r++) [880, 1175, 880, 1175].forEach((f, i) => tone(f, r * 1.1 + i * 0.16, 0.22, 'square', 0.08)); },
 };
