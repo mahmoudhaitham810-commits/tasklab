@@ -1014,6 +1014,52 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   const wallT = 16 * S + 0.35;                    // keep the camera inside the walls
   const studyIn = { x0: study.x * S + wallT, x1: (study.x + study.w) * S - wallT, z0: study.y * S + wallT, z1: (study.y + study.h) * S - wallT };
   const clampTo = (v, a, b) => Math.max(a, Math.min(b, v));
+
+  // Camera spot and aim for the study view. a = the side it stands on (an angle, like the
+  // way a character faces), d = distance. mix 0 = look a little past you into the room,
+  // mix 1 = look between you and the room screen, so both are in the picture.
+  const scr = new THREE.Vector3(), _look = new THREE.Vector3();
+  function placeStudy(px, pz, a, d, mix, pos, look) {
+    const sx = Math.sin(a), sz = Math.cos(a);
+    pos.set(clampTo(px + sx * d * 0.78, studyIn.x0, studyIn.x1), 0.95 + d * 0.5, clampTo(pz + sz * d * 0.78, studyIn.z0, studyIn.z1));
+    look.set(px - sx * 1.1, 0.75, pz - sz * 1.1);                       // a little past you
+    if (mix > 0 && api.share) {
+      api.share.mesh.getWorldPosition(scr);
+      _look.set(px, 0.9, pz).lerp(scr, 0.42);                          // between you and the screen
+      look.lerp(_look, mix);
+    }
+  }
+  // Where to stand so you and the room screen are both in the picture: on your side of the
+  // room, away from the screen (so it is behind you in the shot), turned up to 55 degrees
+  // towards the way you face, so your face shows too. If the picture is too tight, step back.
+  const probe = new THREE.PerspectiveCamera(60, 1, 0.05, 200), _p = new THREE.Vector3(), _q = new THREE.Vector3();
+  let frameKey = '', frameAns = null;
+  function frameWithScreen(px, pz) {
+    if (!api.share) return null;
+    const key = `${Math.round(px * 5)},${Math.round(pz * 5)},${studyCam.face.toFixed(2)},${studyCam.dist.toFixed(2)},${camera.aspect.toFixed(2)}`;
+    if (key === frameKey) return frameAns;
+    frameKey = key;
+    api.share.mesh.getWorldPosition(scr);
+    const away = Math.atan2(px - scr.x, pz - scr.z);            // from the screen towards you
+    const toFace = Math.atan2(Math.sin(studyCam.face - away), Math.cos(studyCam.face - away));
+    const a = away + clampTo(toFace, -0.96, 0.96);
+    probe.aspect = camera.aspect; probe.updateProjectionMatrix();
+    // what has to be in the picture: your head and feet, and most of the screen
+    const pts = [[px, 1.3, pz], [px, 0.2, pz], [scr.x, scr.y, scr.z]];
+    for (const cx of [-1, 1]) for (const cy of [-1, 1]) {
+      _p.set(cx * SCREEN_W * 0.35, cy * SCREEN_H * 0.35, 0); api.share.mesh.localToWorld(_p); pts.push([_p.x, _p.y, _p.z]);
+    }
+    let d = studyCam.dist;
+    for (const k of [1, 1.15, 1.3, 1.45]) {
+      d = studyCam.dist * k;
+      placeStudy(px, pz, a, d, 1, probe.position, _look);
+      probe.lookAt(_look); probe.updateMatrixWorld(true);
+      // you: away from the edges (panels and the bottom bar cover them); the screen: anywhere
+      if (pts.every(([x, y, z], i) => { _q.set(x, y, z).project(probe); return _q.z < 1 && (i < 2 ? Math.abs(_q.x) < 0.6 && _q.y > -0.45 : Math.abs(_q.x) < 0.95 && Math.abs(_q.y) < 0.95); })) break;
+    }
+    frameAns = { a, d };
+    return frameAns;
+  }
   function updateCamera(dt, focus) {
     const ov = cam.overview;
     const k = Math.min(1, dt * 10);
@@ -1042,9 +1088,16 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     studyCam.k += ((studyCam.on && !ov ? 1 : 0) - studyCam.k) * Math.min(1, dt * 3);
     const e = studyCam.k * studyCam.k * (3 - 2 * studyCam.k);
     if (e > 0.001) {
-      const d = studyCam.dist, a = studyCam.face + studyCam.turn, sx = Math.sin(a), sz = Math.cos(a);
-      studyPos.set(clampTo(cam.tx + sx * d * 0.78, studyIn.x0, studyIn.x1), 0.95 + d * 0.5, clampTo(cam.tz + sz * d * 0.78, studyIn.z0, studyIn.z1));
-      studyLook.set(cam.tx - sx * 1.1, 0.75, cam.tz - sz * 1.1);  // a little past you, so the room fills the picture
+      // where to stand: in front of you if the room screen fits in the picture from there,
+      // otherwise the closest angle (and then a step further back) from which you both fit
+      const want = studyCam.turn ? null : frameWithScreen(cam.tx, cam.tz);
+      const goalA = want ? want.a : studyCam.face + studyCam.turn, goalD = want ? want.d : studyCam.dist;
+      if (studyCam.aim == null || e < 0.05) { studyCam.aim = goalA; studyCam.d = goalD; }
+      const f = Math.min(1, dt * 4);
+      studyCam.aim += Math.atan2(Math.sin(goalA - studyCam.aim), Math.cos(goalA - studyCam.aim)) * f;
+      studyCam.d += (goalD - studyCam.d) * f;
+      studyCam.mix = (studyCam.mix ?? 0) + ((want ? 1 : 0) - (studyCam.mix ?? 0)) * f;
+      placeStudy(cam.tx, cam.tz, studyCam.aim, studyCam.d, studyCam.mix, studyPos, studyLook);
       camera.position.lerp(studyPos, e);
       tgt.lerp(studyLook, e);
     }
@@ -1244,14 +1297,19 @@ export function createScene(canvas, { quality = 'high' } = {}) {
     resize,
     pick,
     // the direction the camera looks from, for walking with WASD relative to the screen
-    get yaw() { return studyCam.on ? studyCam.face + studyCam.turn : cam.yaw; },
-    rotate(d) { if (studyCam.on) studyCam.turn = clampTo(studyCam.turn + d * 0.5, -1.2, 1.2); else camGoal.yaw += d; },
+    get yaw() { return studyCam.on ? studyCam.aim ?? studyCam.face + studyCam.turn : cam.yaw; },
+    // turning by hand in the study view starts from where the camera is now, and then stays yours
+    rotate(d) {
+      if (!studyCam.on) { camGoal.yaw += d; return; }
+      if (!studyCam.turn) studyCam.turn = (studyCam.aim ?? studyCam.face) - studyCam.face || 1e-6;
+      studyCam.turn += d * 0.5;
+    },
     // put the camera behind the character (e.g. after sitting, so you see the desk)
     behind(angle) { let d = angle + Math.PI - camGoal.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); camGoal.yaw += d; },
     tilt(d) { camGoal.pitch = Math.max(-0.25, Math.min(1.25, camGoal.pitch + d)); },
     zoom(f) { if (studyCam.on) studyCam.dist = clampTo(studyCam.dist * f, 2.8, 9); else camGoal.dist = Math.max(1.4, Math.min(10, camGoal.dist * f)); },
     // the study view: the camera in front of you (face = the angle you face), looking back at you
-    setStudyView(on, face = 0) { studyCam.on = !!on; if (on) { studyCam.face = face; studyCam.turn = 0; cam.overview = false; } return studyCam.on; },
+    setStudyView(on, face = 0) { studyCam.on = !!on; if (on) { studyCam.face = face; studyCam.turn = 0; studyCam.aim = null; cam.overview = false; } return studyCam.on; },
     get studyView() { return studyCam.on; },
     toggleOverview() { cam.overview = !cam.overview; if (cam.overview) studyCam.on = false; return cam.overview; },
     get overview() { return cam.overview; },
