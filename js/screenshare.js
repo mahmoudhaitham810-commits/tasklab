@@ -1,5 +1,9 @@
 // ============================================================
-//  screenshare.js: share your screen on the big wall screen in the study room
+//  screenshare.js: share your screen, or a camera, on the big wall screen in the study room
+//
+//  A camera works everywhere, phones included: phone browsers can't share
+//  the screen at all, but they can show the front or back camera (a page of
+//  notes, a whiteboard, your face while you explain).
 //
 //  How it stays free and light:
 //  - The picture goes straight from the presenter's browser to each viewer over
@@ -27,7 +31,7 @@ export function createScreenShare(net, { myName, nameOf, onPresent, onWatch, onR
   let local = null;              // my MediaStream while I present
   let localVideo = null;         // a <video> of my own share, for the wall screen
   const viewers = new Map();     // peerId -> userId: who I am sending my screen to
-  let shotTimer = 0, grabbing = false;
+  let shotTimer = 0, grabbing = false, starting = false;
   const shotCanvas = Object.assign(document.createElement('canvas'), { width: SHOT_W, height: SHOT_H });
 
   // ---- viewer side
@@ -47,32 +51,71 @@ export function createScreenShare(net, { myName, nameOf, onPresent, onWatch, onR
   }
   const keyOf = s => (s ? `${s.by}:${s.at}` : '');
   const who = s => (s.by === me ? myName() : nameOf(s.by));
+  // what is being shown, in words: "بيعرض شاشته" or "بيعرض الكاميرا"
+  const what = s => (s?.kind === 'cam' ? 'الكاميرا' : 'شاشته');
+  const canScreen = () => !!navigator.mediaDevices?.getDisplayMedia;
+  const canCam = () => !!navigator.mediaDevices?.getUserMedia;
+  let kind = 'screen';           // what I'm sharing: 'screen' or 'cam'
+  const dlg = $('#share-dlg');
 
   // ============================================================
   //  presenting
   // ============================================================
-  async function start() {
-    if (local) return;
-    if (!navigator.mediaDevices?.getDisplayMedia) {
-      toast('المتصفح ده مبيدعمش الشير سكرين. افتح من كروم أو إيدج على الكمبيوتر 💻', { icon: '🖥️', kind: 'red' });
+  // ask what to show: the screen (computers only) or a camera (front / back on a phone)
+  function choose() {
+    if (!canScreen() && !canCam()) {
+      toast('المتصفح ده مبيقدرش يعرض شاشة ولا كاميرا 😕 جرّب كروم', { icon: '⚠️', kind: 'red' });
+      return;
+    }
+    const phone = matchMedia('(pointer: coarse)').matches;
+    $('[data-src=screen]', dlg).hidden = !canScreen();
+    $('[data-src=user]', dlg).hidden = !canCam();
+    $('[data-src=environment]', dlg).hidden = !canCam() || !phone;   // a laptop has one camera
+    $('[data-src=user] span', dlg).textContent = phone ? 'الكاميرا الأمامية' : 'الكاميرا';
+    $('.share-phone', dlg).hidden = canScreen();
+    dlg.showModal();
+  }
+  dlg.addEventListener('click', e => {
+    const src = e.target.closest('[data-src]')?.dataset.src;
+    if (!src) return;
+    dlg.close();
+    start(src);
+  });
+
+  // source: 'screen', or a camera: 'user' (front) / 'environment' (back)
+  async function start(source = 'screen') {
+    if (local || starting) return;
+    const cam = source !== 'screen';
+    if (cam ? !canCam() : !canScreen()) {
+      toast(cam ? 'المتصفح ده مبيدعمش الكاميرا 😕' : 'المتصفح ده مبيدعمش الشير سكرين. اعرض الكاميرا بدله، أو افتح من كروم على الكمبيوتر 💻', { icon: '🖥️', kind: 'red' });
       return;
     }
     const busy = current();
     if (busy && busy.by !== me) { toast(`${who(busy)} بيعرض دلوقتي، استنى لما يخلص`, { icon: '🖥️' }); return; }
 
     let stream;
+    starting = true;
     try {
-      stream = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: { ideal: 15, max: 30 }, width: { max: 1920 }, height: { max: 1080 } },
-        audio: true,                 // tab or system sound, if the person ticks "share audio"
-        selfBrowserSurface: 'exclude', // sharing this same tab would show an endless mirror
-        surfaceSwitching: 'include',
-        systemAudio: 'include',
-      });
+      stream = cam
+        ? await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: source }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } },
+          audio: false,              // your voice already goes out through the mic
+        })
+        : await navigator.mediaDevices.getDisplayMedia({
+          video: { frameRate: { ideal: 15, max: 30 }, width: { max: 1920 }, height: { max: 1080 } },
+          audio: true,                 // tab or system sound, if the person ticks "share audio"
+          selfBrowserSurface: 'exclude', // sharing this same tab would show an endless mirror
+          surfaceSwitching: 'include',
+          systemAudio: 'include',
+        });
     } catch (err) {
-      // NotAllowedError = they closed the picker. That is not an error worth shouting about.
-      if (err?.name !== 'NotAllowedError' && err?.name !== 'AbortError') toast('مقدرتش أبدأ الشير سكرين 😕', { icon: '⚠️', kind: 'red' });
+      // NotAllowedError = they closed the picker or said no. Closing the picker is not worth shouting about.
+      if (err?.name === 'NotAllowedError' && cam) toast('محتاج إذن الكاميرا عشان تعرضها. اسمح بيها من إعدادات المتصفح', { icon: '📷', kind: 'red' });
+      else if (err?.name === 'NotReadableError' && cam) toast('الكاميرا مشغولة. اقفل كاميرا وشك (زرار الكاميرا تحت) وجرّب تاني', { icon: '📷', kind: 'red' });
+      else if (err?.name !== 'NotAllowedError' && err?.name !== 'AbortError') toast(cam ? 'مقدرتش أفتح الكاميرا 😕' : 'مقدرتش أبدأ الشير سكرين 😕', { icon: '⚠️', kind: 'red' });
       return;
+    } finally {
+      starting = false;
     }
     // someone else may have started while the picker was open
     const now = current();
@@ -82,16 +125,16 @@ export function createScreenShare(net, { myName, nameOf, onPresent, onWatch, onR
       return;
     }
 
-    local = stream;
+    local = stream; kind = cam ? 'cam' : 'screen';
     const vt = stream.getVideoTracks()[0];
     if (vt) {
-      vt.contentHint = 'detail';                 // keep text sharp rather than motion smooth
+      vt.contentHint = cam ? 'motion' : 'detail'; // a screen: keep text sharp. A camera: keep it smooth
       vt.addEventListener('ended', () => stop()); // the browser's own "Stop sharing" button
     }
     localVideo = Object.assign(document.createElement('video'), { muted: true, playsInline: true, srcObject: stream });
     localVideo.play().catch(() => {});
     if (watching) unwatch();
-    net.share.set({ by: me, at: Date.now(), name: String(myName()).slice(0, 24) });
+    net.share.set({ by: me, at: Date.now(), name: String(myName()).slice(0, 24), kind });
     onPresent(true);
     sendShot();
     shotTimer = setInterval(sendShot, SHOT_EVERY);
@@ -219,7 +262,7 @@ export function createScreenShare(net, { myName, nameOf, onPresent, onWatch, onR
     // someone else started at the same moment and won: stop mine
     if (local && raw && raw.by !== me) { stop({ quiet: true }); toast(`${nameOf(raw.by)} بدأ يعرض في نفس اللحظة`, { icon: '🖥️' }); }
     // nobody should clear my share, but if a peer does, put it back
-    if (local && !raw) net.share.set({ by: me, at: Date.now(), name: String(myName()).slice(0, 24) });
+    if (local && !raw) net.share.set({ by: me, at: Date.now(), name: String(myName()).slice(0, 24), kind });
 
     const s = current();
     if (watching && s?.by !== watchingWho) { unwatch(); if (!s) toast('العرض خلص', { icon: '🖥️' }); }
@@ -229,7 +272,7 @@ export function createScreenShare(net, { myName, nameOf, onPresent, onWatch, onR
     const key = keyOf(s);
     if (s && s.by !== me && key !== announced) {
       announced = key;
-      if (Date.now() - s.at < 30000) notify(`${who(s)} بيعرض شاشته في أوضة المذاكرة 🖥️`, { icon: '🖥️', sound: 'join' });
+      if (Date.now() - s.at < 30000) notify(`${who(s)} بيعرض ${what(s)} في أوضة المذاكرة 🖥️`, { icon: '🖥️', sound: 'join' });
     }
     render();
   }
@@ -256,14 +299,14 @@ export function createScreenShare(net, { myName, nameOf, onPresent, onWatch, onR
     const showCard = !!s && s.by !== me && !watching && dismissed !== keyOf(s);
     card.hidden = !showCard;
     if (showCard) {
-      $('b', card).textContent = `${who(s)} بيعرض شاشته`;
+      $('b', card).textContent = `${who(s)} بيعرض ${what(s)}`;
       const img = $('img', card);
       if (shot && img.src !== shot.src) img.src = shot.src;
       img.hidden = !shot;
       $('.sc-wait', card).hidden = !!shot;
     }
 
-    if (watching && s) $('#swin-title').textContent = `شاشة ${who(s)}`;
+    if (watching && s) $('#swin-title').textContent = s.kind === 'cam' ? `كاميرا ${who(s)}` : `شاشة ${who(s)}`;
     $('.swin-wait', win).hidden = !!remote;
     $('[data-s=mute]', win).innerHTML = icon(win.dataset.muted ? 'volume-x' : 'volume-2');
     onRender?.();
@@ -302,11 +345,12 @@ export function createScreenShare(net, { myName, nameOf, onPresent, onWatch, onR
     primary() {
       if (local) return stop();
       const s = current();
-      if (!s) return start();
+      if (!s) return choose();
       return watching ? unwatch() : watch();
     },
     start, stop, watch, unwatch, gotStream,
     get presenting() { return !!local; },
+    get kind() { return kind; },
     get watching() { return watching; },
     get viewerCount() { return viewers.size; },
     // people whose mic you hear at full volume even from another room: the presenter, or your viewers
@@ -319,7 +363,7 @@ export function createScreenShare(net, { myName, nameOf, onPresent, onWatch, onR
     live() {
       const s = current();
       return {
-        shareBy: s ? who(s) : '',
+        shareBy: s ? who(s) : '', shareWhat: what(s),
         shareVideo: local ? localVideo : watching && remote ? video : null,
         shareShot: shot, shareShotN: shotN,
       };

@@ -16,7 +16,7 @@ const DEFAULT_SETTINGS = {
   musicVolume: 50,
   musicOn: true,        // music on or off (just for you)
   ytKey: '',            // optional YouTube API key for in-app search
-  quality: 'high',
+  quality: 'auto',       // graphics: 'auto' (light on phones, high on computers) | 'high' | 'low'
 };
 // merge saved values over the defaults, so settings saved by an older version still get new keys
 export const settings = new Proxy({ ...DEFAULT_SETTINGS, ...load('settings', {}) }, {

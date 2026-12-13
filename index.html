@@ -87,6 +87,17 @@
 
 <!-- ======================= apartment ======================= -->
 <section id="app" class="screen" hidden>
+  <!-- phones held upright: the game is made for landscape, like any game -->
+  <div id="rotate-ask" class="rotate-ask">
+    <div class="rotate-card">
+      <svg class="ic rotate-phone"><use href="#i-smartphone"/></svg>
+      <h2>لف الموبايل بالعرض</h2>
+      <p>اللعبة معمولة للعرض زي أي لعبة، كده هتشوف الأوضة كلها والزراير مش هتغطي عليها.</p>
+      <button type="button" id="rotate-go" class="btn play"><svg class="ic"><use href="#i-rotate-cw"/></svg><span>اقلب بالعرض</span></button>
+      <p class="hint">الشاشة مش بتلف؟ اقفل «قفل الدوران» من فوق.</p>
+      <button type="button" id="rotate-skip" class="btn ghost">كمّل بالطول</button>
+    </div>
+  </div>
   <div id="stage">
     <canvas id="canvas"></canvas>
 
@@ -237,8 +248,9 @@
     <div class="field">
       <span>جودة الجرافيك</span>
       <div class="seg">
+        <label><input type="radio" name="quality" value="auto"><span>تلقائي</span></label>
         <label><input type="radio" name="quality" value="high"><span>عالية</span></label>
-        <label><input type="radio" name="quality" value="low"><span>خفيفة (للابتوب الضعيف)</span></label>
+        <label><input type="radio" name="quality" value="low"><span>خفيفة (للموبايل واللابتوب الضعيف)</span></label>
       </div>
     </div>
     <button type="button" class="btn wide install-row" data-install hidden><svg class="ic"><use href="#i-download"/></svg><span>نزّل 7EdTech Lab كتطبيق على جهازك</span></button>
@@ -312,6 +324,19 @@
       <button type="button" id="pick-cancel" class="btn ghost">رجوع</button>
       <button type="button" id="pick-go" class="btn primary"><svg class="ic"><use href="#i-house"/></svg>ادخل الشقة</button>
     </div>
+  </form>
+</dialog>
+
+<dialog id="share-dlg" class="dlg share-dlg">
+  <form method="dialog">
+    <h2><svg class="ic"><use href="#i-screen-share"/></svg>تعرض إيه على شاشة الأوضة؟</h2>
+    <div class="share-src">
+      <button type="button" class="btn" data-src="screen"><svg class="ic"><use href="#i-monitor"/></svg><span>شاشتي</span></button>
+      <button type="button" class="btn" data-src="user"><svg class="ic"><use href="#i-camera"/></svg><span>الكاميرا</span></button>
+      <button type="button" class="btn" data-src="environment"><svg class="ic"><use href="#i-camera"/></svg><span>الكاميرا الخلفية</span></button>
+    </div>
+    <p class="hint share-phone">الموبايل مبيقدرش يعرض الشاشة نفسها، بس تقدر تعرض الكاميرا: ورقة، سبورة، أو كتاب.</p>
+    <div class="row end"><button class="btn ghost">إلغاء</button></div>
   </form>
 </dialog>
 

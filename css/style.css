@@ -661,3 +661,28 @@ body.touch.side-open .joystick, body.touch.side-open .jump-btn { display: none; 
 @media (max-width: 600px) {
   .ch-grid { grid-template-columns: repeat(5, 1fr); }
 }
+
+/* ---------- share picker: screen or a camera ---------- */
+.share-src { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; }
+.share-src .btn { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 6px; padding: 16px 10px; font-size: 16px; }
+.share-src .btn .ic { width: 28px; height: 28px; }
+
+/* ---------- "turn your phone" screen (phones held upright, in the game) ---------- */
+.rotate-ask { display: none; }
+@media (orientation: portrait) {
+  body.mobile:not(.rotate-ok) .rotate-ask {
+    display: flex; position: fixed; inset: 0; z-index: 90; align-items: center; justify-content: center;
+    padding: 24px; background: rgba(6, 8, 20, .88);
+  }
+}
+.rotate-card {
+  width: min(360px, 100%); text-align: center; background: var(--card); border: 3px solid var(--edge);
+  border-radius: 22px; padding: 24px 20px 18px; box-shadow: inset 0 2px 0 rgba(255,255,255,.08), 0 7px 0 var(--edge);
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.rotate-card h2 { margin: 0; font-family: var(--title); font-weight: 400; font-size: 28px; }
+.rotate-card p { margin: 0; color: var(--muted); line-height: 1.6; }
+.rotate-card .btn { display: inline-flex; align-items: center; gap: 8px; }
+.rotate-phone { width: 64px; height: 64px; color: var(--accent); animation: rotate-phone 2.4s ease-in-out infinite; }
+@keyframes rotate-phone { 0%, 30% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
+@media (prefers-reduced-motion: reduce) { .rotate-phone { animation: none; } }

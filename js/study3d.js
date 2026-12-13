@@ -46,6 +46,7 @@ export function studyBuilders(kit) {
     m.rotation.x = -Math.PI / 2; m.position.set(x, y, z); m.raycast = () => {};
     parent.add(m); return m;
   }
+  const pointGlow = new THREE.PointsMaterial({ map: glowTex, size: 0.32, sizeAttenuation: true, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.6, toneMapped: false });
   const lampShade = new THREE.MeshStandardMaterial({ color: '#f6dcae', emissive: '#ffb860', emissiveIntensity: 1.6, roughness: 0.9, side: THREE.DoubleSide });
   const bulb = new THREE.MeshBasicMaterial({ color: '#fff1cf', toneMapped: false });
 
@@ -195,13 +196,18 @@ export function studyBuilders(kit) {
       wire.raycast = () => {}; g.add(wire);
       const n = Math.round(W / 0.28);
       const balls = new THREE.InstancedMesh(new THREE.SphereGeometry(0.022, 8, 6), bulb, n);
-      const m4 = new THREE.Matrix4();
+      const m4 = new THREE.Matrix4(), halo = [];
       for (let i = 0; i < n; i++) {
         const p = curve.getPointAt((i + 0.5) / n);
         balls.setMatrixAt(i, m4.makeTranslation(p.x, p.y - 0.03, p.z));
-        glow(g, p.x, p.y - 0.03, p.z + 0.02, 0.32, 0.6);
+        halo.push(p.x, p.y - 0.03, p.z + 0.02);
       }
       balls.raycast = () => {}; g.add(balls);
+      // the glow around every bulb: one Points object (one draw call) instead of a sprite each
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(halo, 3));
+      const glows = new THREE.Points(geo, pointGlow);
+      glows.raycast = () => {}; g.add(glows);
     },
 
     // a window to a night sky with a city skyline, on the west wall (faces east)
