@@ -680,7 +680,8 @@ class HumanCharacter extends Character {
         this.sharedGeo.add(o.geometry);
         o.castShadow = true; o.frustumCulled = false;
         o.material = o.material.clone();
-        (o.name.includes('Joints') ? this.joints : this.surface).push(o.material);
+        // the grey joints vs the coloured body: told apart by material name (the mesh's own node has no name)
+        (o.material.name.includes('Joints') || o.parent?.name.includes('Joints') ? this.joints : this.surface).push(o.material);
       }
     });
     this.joints.forEach(m => m.color.set('#2a2e40'));
@@ -844,10 +845,15 @@ let overviewOn = false;
 let headDhikr = null; // the dhikr shown above every head this frame (from deen.js), or null
 const logoImg = new Image(); logoImg.src = 'assets/logo.png';
 
-// load the model once in the background; everyone shows up as blocks until it is ready
-new GLTFLoader().loadAsync('assets/human.glb')
-  .then(g => { humanBase = g; })
-  .catch(err => console.warn('human model failed, using blocks', err));
+// The realistic human (assets/human.glb, ~0.9 MB) is only downloaded once someone in the
+// apartment picks that look; most people are animals, so most visits never fetch it.
+// Until it arrives that person shows up as blocks.
+let humanLoading = null;
+function loadHuman() {
+  humanLoading ??= new GLTFLoader().loadAsync('assets/human.glb')
+    .then(g => { humanBase = g; })
+    .catch(err => console.warn('human model failed, using blocks', err));
+}
 
 // ============================================================
 //  The scene
@@ -1257,6 +1263,7 @@ export function createScene(canvas, { quality = 'high' } = {}) {
       for (const [id, ch] of chars) if (!players.has(id)) { ch.dispose(scene); chars.delete(id); }
       for (const p of players.values()) {
         let ch = chars.get(p.id);
+        if (p.style === 'human' && !humanBase) loadHuman();
         const kind = p.style === 'animal' ? `animal:${p.animal}:${p.acc}` : p.style === 'block' || !humanBase ? 'block' : 'human';
         if (ch && ch.kind !== kind) { ch.dispose(scene); ch = null; }
         if (!ch) {
