@@ -17,6 +17,11 @@ const DEFAULT_SETTINGS = {
   musicOn: true,        // music on or off (just for you)
   ytKey: '',            // optional YouTube API key for in-app search
   quality: 'auto',       // graphics: 'auto' (light on phones, high on computers) | 'high' | 'low'
+  dhikr: true,          // dhikr reminder every 5 minutes (deen.js)
+  prayer: true,         // adhan, dua and prayer break at prayer times
+  adhanSound: true,     // play the adhan audio (the text still shows when off)
+  prayerCity: 'cairo',  // a key of CITIES in deen.js, or 'gps'
+  prayerGps: null,      // { lat, lng } rounded, when prayerCity is 'gps'
 };
 // merge saved values over the defaults, so settings saved by an older version still get new keys
 export const settings = new Proxy({ ...DEFAULT_SETTINGS, ...load('settings', {}) }, {

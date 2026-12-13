@@ -17,6 +17,8 @@ It runs entirely in the browser. There is no backend, no database and no account
 - **Moving around.** Walk, run and jump. Sit at desks, sofas and the dining table, or lie down on a bed.
 - **Study poses.** Each desk seat has its own pose: typing on a laptop, writing in a notebook, or reading a book.
 - **Shared Pomodoro.** Anyone can start it and it starts for everybody. Focus switches to break and back on its own, with an alarm.
+- **Dhikr reminders.** Every 5 minutes, for one minute, a gentle reminder shows on your screen, on the study room screen and above everyone's head, with a soft bell. It alternates: salawat on the Prophet ﷺ, then five minutes later a dhikr (subhanallah, alhamdulillah, Allahu akbar and others), then salawat again. Text only, no recitation.
+- **Prayer times.** The day's five prayer times are calculated on the device for your city (or your GPS location), so they follow the date and the seasons by themselves and need no internet service. A minute before each one a warning says the screen is about to show the adhan (useful if you are presenting). Then the adhan plays (you can mute it, and music is turned down meanwhile), the dua after the adhan follows, and then a 10 minute prayer break with a countdown. If the shared Pomodoro is running it switches to that break for the room and comes back to focus after it. The times are listed in the timer panel, and everything can be turned off in Settings.
 - **Task lists.** Everyone writes their own tasks and sees everyone else's progress. Finishing a task notifies the room.
 - **Voice and video.** Optional mic and camera. By default you only hear people in the same room.
 - **Watch party.** Play a YouTube video and it plays in sync for everyone. Sit on the sofa and it goes big.
@@ -67,6 +69,7 @@ On a phone: the title screen, sitting at a desk with the joystick, and the Add t
 - **Signaling.** [Trystero](https://github.com/dmotz/trystero) uses free public Nostr relays so browsers can find each other. Those messages are encrypted with the room password from the invite link, and nothing else goes through the relays.
 - **Peer to peer.** Once connected, positions, profiles, tasks, the timer, chat, voice and video all go directly between browsers.
 - **State.** Each user owns a few slots that only they can write (profile, position, tasks). The room shares a few slots anyone can write (apartment name, timer, current video, games). Chat messages are fire-and-forget.
+- **Dhikr and prayer times.** `js/deen.js` works everything out from the clock, so nothing is sent over the network: the dhikr shows during the first minute of every 5 minute slot (even slots salawat, odd slots a dhikr), so everyone sees the same one at the same time. Prayer times come from [adhan-js](https://github.com/batoulapps/adhan-js) with the Egyptian General Authority of Survey method in Egypt (Muslim World League elsewhere), recalculated for the current day. Each prayer is a fixed timeline after its time (warning 1 min before, adhan 90 s, dua 60 s, break 10 min), so a reload or a late join lands on the right step. While it runs, the study room screen shows it instead of the share and goes back after.
 - **Timer.** Instead of broadcasting the remaining time every second, the timer stores when it ends (`endsAt`) and each browser counts down locally. When it hits zero, every client writes the same next phase, so it does not matter who does it first.
 - **2D logic, 3D rendering.** Collisions, pathfinding (BFS on a 20 px grid) and seats work on a flat 2D floor plan in `map.js`. `scene3d.js` only draws it with Three.js, mapping (x, y) to (x, z) at 60 px per meter.
 - **Characters.** The animals are built in code from simple shapes (`js/animal3d.js`), so they cost no downloads; their small portraits in the lists are rendered from the same 3D model. The realistic character is the rigged "Xbot" model from the Three.js examples. Idle, walk and run are blended with an `AnimationMixer`; sitting, lying, typing, writing and reading are done by rotating bones in code.
@@ -110,6 +113,7 @@ js/friends.js     friend IDs, requests, online status, summon
 js/media.js       microphone and camera
 js/screenshare.js screen sharing on the study room wall
 js/timer.js       shared Pomodoro
+js/deen.js        dhikr reminders, prayer times, adhan and the prayer break
 js/tasks.js       task lists
 js/music.js       YouTube watch party
 js/games.js       tic-tac-toe and reaction game
@@ -120,7 +124,7 @@ js/analytics.js   visit, presence and apartment tracking for the admin dashboard
 js/install.js     Install app buttons and the iPhone steps
 manifest.webmanifest, sw.js, icons/   what makes the site installable
 admin/            7EdTech Admin dashboard (PWA) and the database rules
-js/vendor/        Trystero 0.27.0, Three.js r187, GLTFLoader, Firebase 13.5 (app, auth, database)
+js/vendor/        Trystero 0.27.0, Three.js r187, GLTFLoader, Firebase 13.5 (app, auth, database), adhan-js 4.4.6
 assets/           character model and logo
 ```
 
@@ -150,12 +154,15 @@ Any static host works. On GitHub Pages: Settings → Pages → Deploy from a bra
 - Friend IDs are not secret and there are no accounts, so a request only shows the name the sender chose. Accept people you know.
 - Clearing the browser's site data removes your friend ID and list unless you saved a backup code.
 - The free Firebase plan allows 100 people online at the same time and 1 GB of stored data, far more than a group of friends needs.
+- The adhan audio streams from Wikimedia Commons, so it needs the internet (the text still shows offline). Prayer times use the city picked in Settings (Cairo by default); a browser tab left in the background for a long time can start the adhan a little late.
 - In-app YouTube search needs a free YouTube Data API key in Settings. Without one, you paste video links.
 
 ## Credits
 
 - [Three.js](https://threejs.org) (MIT) for rendering.
 - [Trystero](https://github.com/dmotz/trystero) (MIT) for peer-to-peer networking.
+- [adhan-js](https://github.com/batoulapps/adhan-js) (MIT) for prayer times.
+- The adhan recording is [The Adhan - Muslim Call to Prayer - Aaqib Azeez.mp3](https://commons.wikimedia.org/wiki/File:The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3) from Wikimedia Commons, released under CC0 (public domain).
 - [Lucide](https://lucide.dev) (ISC) for the UI icons, inlined as an SVG sprite in `js/icons.js`.
 - The character model is the "Xbot" from the Three.js examples, originally from Adobe Mixamo. Check Mixamo's terms before any commercial use.
 

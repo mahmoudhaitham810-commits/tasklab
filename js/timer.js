@@ -114,6 +114,15 @@ export function createTimer(net, { myName, goTo }) {
   setInterval(tick, 500); tick();
 
   return {
+    // prayer time: a running pomodoro switches to a break that ends with the prayer break.
+    // Everyone in the same city does this at the same moment with the same values, and the
+    // key stops a second write for the same prayer.
+    prayerBreak(key, endsAt) {
+      const s = get();
+      if (s.phase === 'idle' || s.paused || s.prayer === key || !Number.isFinite(endsAt) || endsAt <= Date.now()) return;
+      if (s.phase === 'break' && s.endsAt >= endsAt) return; // already on a longer break
+      net.timer.set(prev => ({ ...(prev || s), phase: 'break', paused: false, endsAt, auto: false, prayer: key, by: myName() }));
+    },
     live() {
       const s = get();
       const idle = s.phase === 'idle';

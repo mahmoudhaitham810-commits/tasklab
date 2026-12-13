@@ -17,6 +17,7 @@ import { createChat } from './chat.js';
 import { createFriends } from './friends.js';
 import { createAnalytics } from './analytics.js';
 import { createScreenShare } from './screenshare.js';
+import { createDeen, CITIES } from './deen.js';
 import { setupInstall } from './install.js';
 import { $, $$, esc } from './ui.js';
 import { icon, mountSprite } from './icons.js';
@@ -537,6 +538,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
   tasks = createTasks(net, { roomId, nameOf, onCounts: c => (taskCounts = c) });
   const music = createMusic(net, { myName: () => profile.name });
   const games = createGames(net, { myName: () => profile.name });
+  const deen = createDeen({ timer, music });
   const chat = createChat(net, {
     nameOf,
     isOpen: () => currentPanel === 'chat',
@@ -986,7 +988,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     scene.frame({
       players, meId: me, dt, now: t, focus: mine, hint,
       pathEnd: mine.path?.length ? mine.path[mine.path.length - 1] : null,
-      live: { ...timer.live(), ...music.live(), ...screen.live() },
+      live: { ...timer.live(), ...music.live(), ...screen.live(), ...deen.live() },
     });
     for (const p of players.values()) if (p.emojis?.length) p.emojis = p.emojis.filter(e => !e.shown);
     requestAnimationFrame(frame);
@@ -1016,6 +1018,10 @@ function setupSettings({ onSave, onLeave }) {
     $(`input[name=quality][value=${settings.quality}]`).checked = true;
     syncStyle();
     $('#set-ytkey').value = settings.ytKey;
+    $('#set-dhikr').checked = settings.dhikr;
+    $('#set-prayer').checked = settings.prayer;
+    $('#set-adhan-sound').checked = settings.adhanSound;
+    fillCities();
     dlg.showModal();
   };
   $('#set-avatar-file').onchange = async e => {
@@ -1035,9 +1041,38 @@ function setupSettings({ onSave, onLeave }) {
     settings.hearMode = $('input[name=hear]:checked').value;
     settings.quality = $('input[name=quality]:checked').value;
     settings.ytKey = $('#set-ytkey').value.trim();
+    settings.dhikr = $('#set-dhikr').checked;
+    settings.prayer = $('#set-prayer').checked;
+    settings.adhanSound = $('#set-adhan-sound').checked;
+    const city = $('#set-city').value;
+    if (city !== 'gps' || settings.prayerGps) settings.prayerCity = city;
     onSave();
   };
   $('#leave-btn').onclick = onLeave;
+
+  // prayer times: a city, or this device's location (asked only when you pick it)
+  function fillCities() {
+    const sel = $('#set-city');
+    sel.innerHTML = Object.entries(CITIES).map(([k, c]) => `<option value="${k}">${esc(c[0])}</option>`).join('')
+      + `<option value="gps">${settings.prayerGps ? 'مكاني (من الـ GPS)' : 'حدد مكاني بالـ GPS...'}</option>`;
+    sel.value = settings.prayerCity in CITIES || settings.prayerCity === 'gps' ? settings.prayerCity : 'cairo';
+    $('#city-msg').textContent = '';
+  }
+  $('#set-city').onchange = e => {
+    if (e.target.value !== 'gps') return;
+    const msg = $('#city-msg');
+    if (!navigator.geolocation) { msg.textContent = 'الجهاز ده مش بيدعم تحديد المكان. اختار مدينتك من القايمة.'; e.target.value = 'cairo'; return; }
+    msg.textContent = 'بنحدد مكانك...';
+    navigator.geolocation.getCurrentPosition(pos => {
+      // two decimals (about 1 km) are plenty for prayer times, and keep less of your location
+      settings.prayerGps = { lat: Math.round(pos.coords.latitude * 100) / 100, lng: Math.round(pos.coords.longitude * 100) / 100 };
+      settings.prayerCity = 'gps'; // you picked it; it holds even if you close the dialog without saving
+      msg.textContent = 'تمام، المواعيد بقت محسوبة على مكانك.';
+    }, () => {
+      msg.textContent = 'مقدرناش نعرف مكانك. اختار مدينتك من القايمة.';
+      e.target.value = settings.prayerCity === 'gps' ? 'cairo' : settings.prayerCity;
+    }, { timeout: 15000, maximumAge: 86400000 });
+  };
 }
 
 setupInstall();

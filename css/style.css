@@ -686,3 +686,37 @@ body.touch.side-open .joystick, body.touch.side-open .jump-btn { display: none; 
 .rotate-phone { width: 64px; height: 64px; color: var(--accent); animation: rotate-phone 2.4s ease-in-out infinite; }
 @keyframes rotate-phone { 0%, 30% { transform: rotate(0); } 55%, 85% { transform: rotate(-90deg); } 100% { transform: rotate(0); } }
 @media (prefers-reduced-motion: reduce) { .rotate-phone { animation: none; } }
+
+/* ---------- dhikr reminders and prayer (deen.js) ---------- */
+.deen-card { position: absolute; top: 72px; left: 50%; transform: translateX(-50%); z-index: 12; width: min(560px, calc(100vw - 24px)); padding: 14px 20px 16px; border-radius: 20px; border-width: 3px; text-align: center; animation: call-in .35s ease-out; }
+.deen-card[data-kind=salawat], .deen-card[data-kind=dhikr] { border-color: var(--green); }
+.deen-card[data-kind=warn], .deen-card[data-kind=adhan], .deen-card[data-kind=dua], .deen-card[data-kind=break] { border-color: var(--accent); }
+.deen-card[data-kind=break] { top: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 100vmax rgba(5,6,12,.55), 0 6px 0 var(--edge); animation: none; }
+.deen-kicker { display: flex; align-items: center; justify-content: center; gap: 8px; font-family: var(--title); font-size: 22px; color: var(--accent); }
+.deen-card[data-kind=salawat] .deen-kicker, .deen-card[data-kind=dhikr] .deen-kicker { color: #5fd69a; }
+.deen-text { margin: 8px 0 4px; font-size: 21px; font-weight: 800; line-height: 1.9; }
+.deen-text.small { font-size: 17px; color: var(--muted); }
+.deen-sub { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); line-height: 1.8; }
+.deen-time { font-family: var(--title); font-size: 64px; line-height: 1.1; margin: 6px 0 2px; color: #fff; }
+.deen-card .row { margin-top: 10px; flex-wrap: wrap; }
+.deen-x { position: absolute; top: 8px; left: 8px; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+.deen-x:hover { background: var(--bg2); color: var(--text); }
+.prayer-box { margin-top: 16px; padding: 12px; border-radius: 14px; background: var(--bg2); border: 2px solid var(--edge); }
+.prayer-head { display: flex; align-items: center; gap: 8px; font-size: 14px; margin-bottom: 8px; }
+.prayer-head .muted { margin-inline-start: auto; font-size: 13px; }
+.prayer-list { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; text-align: center; }
+.prayer-list > div { padding: 6px 2px; border-radius: 10px; }
+.prayer-list small { display: block; color: var(--muted); font-size: 12px; }
+.prayer-list b { font-size: 13px; white-space: nowrap; }
+.prayer-list .next { background: var(--card2); outline: 2px solid var(--accent); }
+.city-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: 14px; white-space: nowrap; }
+.city-row select { padding: 8px 10px; }
+@media (max-height: 500px) and (orientation: landscape) {
+  .deen-card { top: calc(var(--st) + 50px); padding: 8px 14px 10px; width: min(520px, calc(100vw - 300px)); }
+  .deen-text { font-size: 16px; line-height: 1.7; margin: 4px 0 2px; } .deen-kicker { font-size: 18px; }
+  .deen-sub { font-size: 12px; } .deen-time { font-size: 44px; }
+}
+@media (max-width: 600px) and (orientation: portrait) {
+  .deen-card { top: calc(var(--st) + 54px); }
+  .deen-text { font-size: 17px; }
+}
