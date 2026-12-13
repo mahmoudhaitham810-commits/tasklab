@@ -219,9 +219,13 @@ export function createDeen({ timer, music, screen }) {
       <div class="row gap center"><button class="btn small" data-d="close">${icon('x')}اقفل البريك (لو هتعرض أو تشغّل حاجة)</button></div>`;
   }
 
+  // while someone presents on the room screen, the dhikr stays above the heads only,
+  // so it never covers the share (the prayer steps still show, they matter more)
+  const sharing = () => !!screen?.()?.live().shareBy;
+
   function render(force) {
     const now = Date.now();
-    const st = prayerStep(now), d = st ? null : dhikrAt(now);
+    const st = prayerStep(now), d = st || sharing() ? null : dhikrAt(now);
     const key = st ? `${st.p.key}:${st.step}` : d ? `dhikr:${d.slot}` : null;
     if (!force && key === shownKey) {
       if (st?.step === 'break') { const t = $('.deen-time', card); if (t) t.textContent = mmss(st.left); }
@@ -311,6 +315,7 @@ export function createDeen({ timer, music, screen }) {
       }
       const d = dhikrAt(now);
       if (!d) return { deen: null, headDhikr: null };
+      if (sharing()) return { deen: null, headDhikr: d.head };
       return { deen: { key: 'dhikr' + d.slot, kicker: d.big, text: d.text, sub: d.sub, strip: d.head, dhikr: true }, headDhikr: d.head };
     },
   };
