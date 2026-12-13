@@ -111,7 +111,7 @@ export function createScreenShare(net, { myName, nameOf, onPresent, onWatch, onR
     } catch (err) {
       // NotAllowedError = they closed the picker or said no. Closing the picker is not worth shouting about.
       if (err?.name === 'NotAllowedError' && cam) toast('محتاج إذن الكاميرا عشان تعرضها. اسمح بيها من إعدادات المتصفح', { icon: '📷', kind: 'red' });
-      else if (err?.name === 'NotReadableError' && cam) toast('الكاميرا مشغولة. اقفل كاميرا وشك (زرار الكاميرا تحت) وجرّب تاني', { icon: '📷', kind: 'red' });
+      else if (err?.name === 'NotReadableError' && cam) toast('الكاميرا مستخدمة دلوقتي (كاميرا وشك أو برنامج تاني). اقفلها وجرّب تاني', { icon: '📷', kind: 'red' });
       else if (err?.name !== 'NotAllowedError' && err?.name !== 'AbortError') toast(cam ? 'مقدرتش أفتح الكاميرا 😕' : 'مقدرتش أبدأ الشير سكرين 😕', { icon: '⚠️', kind: 'red' });
       return;
     } finally {

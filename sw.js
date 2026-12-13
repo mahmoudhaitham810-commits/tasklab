@@ -2,7 +2,7 @@
 // app. Everything is network first, so a new version shows up on the next
 // load; the cache is only a fallback when the connection drops. The admin
 // dashboard has its own worker under admin/, which wins for that folder.
-const CACHE = 'lab-v2';
+const CACHE = 'lab-v3';
 const SHELL = ['./', 'index.html', 'css/style.css', 'js/main.js', 'manifest.webmanifest', 'assets/logo.png', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => {

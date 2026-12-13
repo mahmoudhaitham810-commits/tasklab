@@ -21,14 +21,14 @@ import { createDeen, CITIES } from './deen.js';
 import { setupInstall } from './install.js';
 import { $, $$, esc } from './ui.js';
 import { icon, mountSprite } from './icons.js';
+import { IS_PHONE, goLandscape, setInGame, turned, toLocal, toLocalDelta } from './landscape.js';
 
 mountSprite();
 
 const TEST_MODE = new URLSearchParams(location.search).has('test');
 
 // A phone or tablet: touch is the main (and only) way to point.
-const IS_MOBILE = matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches;
-const IS_STANDALONE = () => matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches || navigator.standalone === true;
+const IS_MOBILE = IS_PHONE || (matchMedia('(pointer: coarse)').matches && !matchMedia('(any-pointer: fine)').matches);
 
 // Graphics quality: 'auto' (the default) is light on phones and tablets, high on computers.
 // Older versions saved 'high' for everyone without asking, so that is read as 'auto' once;
@@ -36,24 +36,6 @@ const IS_STANDALONE = () => matchMedia('(display-mode: standalone), (display-mod
 if (!settings.gfxAuto) { if (settings.quality !== 'low') settings.quality = 'auto'; settings.gfxAuto = 1; }
 const gfxFor = q => (q === 'auto' ? (IS_MOBILE ? 'low' : 'high') : q === 'low' ? 'low' : 'high');
 
-// Phones play sideways, like any game. A web page may only lock the screen's direction while
-// it is fullscreen (Android); the installed app already opens in landscape from its manifest.
-// iPhone can't do either, so there the "turn your phone" screen asks for it.
-// Must run inside a tap: browsers refuse fullscreen without one.
-function goLandscape() {
-  if (!IS_MOBILE || TEST_MODE) return;
-  const lock = () => window.screen.orientation?.lock?.('landscape').catch(() => {});
-  if (IS_STANDALONE() || document.fullscreenElement || !document.documentElement.requestFullscreen) { lock(); return; }
-  document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(lock, () => {});
-}
-if (IS_MOBILE) {
-  document.body.classList.add('mobile');
-  if (sessionStorage.getItem('rotateOk')) document.body.classList.add('rotate-ok');
-  // the button only shows where a page can turn the screen itself (not on iPhone)
-  $('#rotate-go').hidden = !document.documentElement.requestFullscreen && !(IS_STANDALONE() && window.screen.orientation?.lock);
-  $('#rotate-go').onclick = goLandscape;
-  $('#rotate-skip').onclick = () => { document.body.classList.add('rotate-ok'); sessionStorage.setItem('rotateOk', '1'); };
-}
 
 // a sensible spot in each room for the "Go to" menu
 const ROOM_SPOTS = { study: [450, 600], living: [1300, 600], kitchen: [2050, 640], hall: [1200, 810], break: [400, 1100], bed: [1150, 1050], bath: [1700, 1050], bed2: [2150, 1050] };
@@ -277,12 +259,13 @@ function renderRecent(el, { activeId, activeText = '', canDeleteActive = true } 
 //  2) Inside an apartment
 // ============================================================
 async function enterRoom({ roomId, password, name, isNew }) {
-  goLandscape();
+  goLandscape();     // Android: fullscreen and sideways (this runs inside the tap that entered)
   // save it to the list first, so it is there even if the connection fails
   recentRooms.add({ roomId, password, name });
   currentRoom = { roomId, leave: () => {} };
   $('#lobby').hidden = true;
   $('#app').hidden = false;
+  setInGame(true);   // a phone held upright gets the game turned sideways
   $('#apt-title').textContent = name || 'الشقة';
   location.hash = new URL(makeInviteLink({ roomId, password, name })).hash;
   friends?.setPlace({ roomId, password, name });
@@ -522,7 +505,12 @@ async function enterRoom({ roomId, password, name, isNew }) {
   };
   $('#cam-btn').onclick = async () => {
     try { setCtrl($('#cam-btn'), await media.toggleCam()); publishProfile(); }
-    catch (err) { console.warn('cam', err); toast(deviceError(err, 'cam'), { icon: '⚠️', kind: 'red' }); }
+    catch (err) {
+      console.warn('cam', err);
+      // a phone can't open its camera twice: the room screen may be using it
+      const busyHere = (err?.name === 'NotReadableError' || err?.name === 'AbortError') && screen?.presenting && screen.kind === 'cam';
+      toast(busyHere ? 'الكاميرا شغالة في العرض على شاشة الأوضة. وقف العرض الأول' : deviceError(err, 'cam'), { icon: '⚠️', kind: 'red' });
+    }
   };
 
   // ---- panels
@@ -757,14 +745,17 @@ async function enterRoom({ roomId, password, name, isNew }) {
   });
   canvas.addEventListener('pointermove', e => {
     if (!drag) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    const { x: dx, y: dy } = toLocalDelta(e.clientX - drag.x, e.clientY - drag.y);
     if (!drag.moved && Math.hypot(dx, dy) > 6) drag.moved = true;
     if (drag.moved) { scene.rotate(-dx * 0.008); scene.tilt(dy * 0.005); drag.x = e.clientX; drag.y = e.clientY; }
   });
   canvas.addEventListener('pointerup', e => {
     const d = drag; drag = null;
     if (!d || d.moved || d.button !== 0) return;
-    const hit = scene.pick(e.clientX, e.clientY);
+    // where on the canvas: when the page is turned the canvas fills it from the corner (0,0)
+    const r = canvas.getBoundingClientRect();
+    const at = turned() ? toLocal(e.clientX, e.clientY) : { x: e.clientX - r.left, y: e.clientY - r.top };
+    const hit = scene.pick(at.x, at.y);
     if (!hit) return;
     if (hit.type === 'furniture') interact(hit.f);
     else walkTo(hit.x, hit.y);
@@ -843,8 +834,9 @@ async function enterRoom({ roomId, password, name, isNew }) {
     const pad = $('#joystick'), knob = $('.joy-knob', pad), R = 50;
     pad.hidden = false; $('#jump-btn').hidden = false;
     const moveKnob = e => {
+      // the middle of the pad stays the middle when the page is turned, so measure from there
       const r = pad.getBoundingClientRect();
-      let dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+      let { x: dx, y: dy } = toLocalDelta(e.clientX - (r.left + r.width / 2), e.clientY - (r.top + r.height / 2));
       const d = Math.hypot(dx, dy);
       if (d > R) { dx *= R / d; dy *= R / d; }
       joy.x = dx / R; joy.y = dy / R;

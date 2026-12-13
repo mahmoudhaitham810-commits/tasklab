@@ -1209,9 +1209,9 @@ export function createScene(canvas, { quality = 'high' } = {}) {
 
   // ---------- clicking in the scene ----------
   const raycaster = new THREE.Raycaster(), ndc = new THREE.Vector2();
-  function pick(clientX, clientY) {
-    const r = canvas.getBoundingClientRect();
-    ndc.set(((clientX - r.left) / r.width) * 2 - 1, -((clientY - r.top) / r.height) * 2 + 1);
+  // x, y: the point on the canvas in CSS pixels, from its top left corner
+  function pick(x, y) {
+    ndc.set((x / Math.max(1, canvas.clientWidth)) * 2 - 1, -(y / Math.max(1, canvas.clientHeight)) * 2 + 1);
     raycaster.setFromCamera(ndc, camera);
     const hits = raycaster.intersectObjects(pickables, false);
     for (const h of hits) {
@@ -1223,10 +1223,11 @@ export function createScene(canvas, { quality = 'high' } = {}) {
   }
 
   function resize() {
-    const r = canvas.getBoundingClientRect();
+    // the canvas's own size (clientWidth), not its box on screen: on a phone the page can be turned sideways
+    const w = canvas.clientWidth, h = canvas.clientHeight;
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, quality === 'high' ? 2 : 1));
-    renderer.setSize(r.width, r.height, false);
-    camera.aspect = r.width / Math.max(1, r.height); camera.updateProjectionMatrix();
+    renderer.setSize(w, h, false);
+    camera.aspect = w / Math.max(1, h); camera.updateProjectionMatrix();
   }
 
   if (quality !== 'high') applyQuality();
