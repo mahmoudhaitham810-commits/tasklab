@@ -11,6 +11,7 @@ import { notify, toast, play, askNotifyPermission } from './notify.js';
 import { createMedia, deviceError } from './media.js';
 import { createTimer } from './timer.js';
 import { createTasks } from './tasks.js';
+import { createScore } from './score.js';
 import { createMusic } from './music.js';
 import { createGames } from './games.js';
 import { createChat } from './chat.js';
@@ -527,7 +528,11 @@ async function enterRoom({ roomId, password, name, isNew }) {
     walkTo(x, y);
   };
   const timer = createTimer(net, { myName: () => profile.name, goTo });
-  tasks = createTasks(net, { roomId, nameOf, onCounts: c => (taskCounts = c) });
+  const score = createScore(net, {
+    roomId, me, nameOf,
+    faceOf: id => (id === me ? faceOf(profile) : net.room.getUsers()[id] && net.profile.get(id) ? faceOf(profileOf(id)) : null),
+  });
+  tasks = createTasks(net, { roomId, nameOf, onCounts: c => (taskCounts = c), score });
   const music = createMusic(net, { myName: () => profile.name });
   const games = createGames(net, { myName: () => profile.name });
   const deen = createDeen({ timer, music, screen: () => screen });
@@ -984,7 +989,7 @@ async function enterRoom({ roomId, password, name, isNew }) {
     scene.frame({
       players, meId: me, dt, now: t, focus: mine, hint,
       pathEnd: mine.path?.length ? mine.path[mine.path.length - 1] : null,
-      live: { ...timer.live(), ...music.live(), ...screen.live(), ...deen.live() },
+      live: { ...timer.live(), ...music.live(), ...screen.live(), ...deen.live(), ...score.live() },
     });
     for (const p of players.values()) if (p.emojis?.length) p.emojis = p.emojis.filter(e => !e.shown);
     requestAnimationFrame(frame);

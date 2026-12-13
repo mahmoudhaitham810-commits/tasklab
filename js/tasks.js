@@ -7,13 +7,14 @@ import { icon } from './icons.js';
 import { taskStore } from './store.js';
 import { notify, play, toast } from './notify.js';
 
-export function createTasks(net, { roomId, nameOf, onCounts }) {
+export function createTasks(net, { roomId, nameOf, onCounts, score }) {
   const el = $('#panel-tasks');
   const me = net.self.userId;
   let mine = taskStore.get(roomId);
   const seenDone = new Map(); // userId -> Set(taskIds), to spot newly finished tasks
 
   el.innerHTML = `
+    <div id="lb" class="lb"></div>
     <form class="task-add row gap">
       <input class="input grow" maxlength="120" placeholder="هتذاكر إيه النهارده؟ مثلاً: Lecture 3 Linear Algebra">
       <button class="btn primary" title="ضيف">${icon('plus')}</button>
@@ -21,6 +22,7 @@ export function createTasks(net, { roomId, nameOf, onCounts }) {
     <div class="my-tasks"></div>
     <h4 class="section-title">الشلة</h4>
     <div class="others"></div>`;
+  score?.render();
 
   function publish() {
     taskStore.set(roomId, mine);
@@ -32,7 +34,7 @@ export function createTasks(net, { roomId, nameOf, onCounts }) {
     e.preventDefault();
     const inp = $('input', e.target), t = inp.value.trim();
     if (!t) return;
-    mine.push({ id: uid(), t, done: false });
+    mine.push({ id: uid(), t, done: false, at: Date.now() }); // at: when it was written (score.js)
     inp.value = '';
     publish();
   });
@@ -41,7 +43,7 @@ export function createTasks(net, { roomId, nameOf, onCounts }) {
     const row = e.target.closest('[data-id]'); if (!row) return;
     const task = mine.find(x => x.id === row.dataset.id); if (!task) return;
     if (e.target.closest('.del')) mine = mine.filter(x => x !== task);
-    else if (e.target.closest('.chk')) { task.done = !task.done; if (task.done) play('done'); }
+    else if (e.target.closest('.chk')) { task.done = !task.done; if (task.done) { play('done'); score?.award(task); } }
     else return;
     publish();
   });
